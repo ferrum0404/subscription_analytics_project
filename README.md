@@ -1,1 +1,1 @@
-lorem ipsum
+Mock Project for Fresher Data Engineer Course
