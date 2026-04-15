@@ -1,50 +1,49 @@
 import pandas as pd
 import random
-from faker import Faker
-from datetime import date
-from datetime import datetime, timedelta
-from dateutil.relativedelta import relativedelta
 import os
+import math
+from faker import Faker
+from datetime import date, datetime, timedelta
+from dateutil.relativedelta import relativedelta
+from azure.storage.filedatalake import DataLakeServiceClient
+from dotenv import load_dotenv
 
 # ==========================================
 # CONFIGURATION & SETUP
 # ==========================================
+load_dotenv()
 fake = Faker()
-Faker.seed(42)  # For reproducibility
+Faker.seed(42)  
 random.seed(42)
 
-# Target volumes for Sprint 1 (Testing phase)
 NUM_USERS = 5000
 NUM_SUBSCRIPTIONS = 5000
 NUM_TICKETS = 500
-OUTPUT_DIR = "..\data\mock_data_export"
+CHUNK_SIZE_JSON = 50000 
+SQL_BATCH_SIZE = 1000
+
+OUTPUT_DIR = "../data/mock_data_export"
+SQL_OUTPUT_DIR = "../data/sql_scripts"
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+os.makedirs(SQL_OUTPUT_DIR, exist_ok=True)
+
+ADLS_CONNECTION_STRING = os.getenv("ADLS_CONNECTION_STRING")
+FILE_SYSTEM_NAME = "staging"
+
+if not ADLS_CONNECTION_STRING:
+    print("Warning: ADLS_CONNECTION_STRING missing. Files will only be generated locally.")
 
 # ==========================================
-# GENERATOR FUNCTIONS
+# 1. GENERATOR FUNCTIONS (Business Logic)
 # ==========================================
-
 def generate_users(n):
-    """Generates the dimensional user data."""
     print(f"Generating {n} Users...")
-    users = []
-    for user_id in range(1, n + 1):
-        users.append({
-            "user_id": user_id,
-            "country": fake.country(),
-            "acquisition_channel": random.choice(["Organic", "Paid Ads", "Referral", "Social Media"]),
-            "signup_date": fake.date_between(start_date='-3y', end_date='today')
-        })
+    users = [{"user_id": i, "country": fake.country(), "acquisition_channel": random.choice(["Organic", "Paid Ads", "Referral", "Social Media"]), "signup_date": fake.date_between(start_date='-3y', end_date='today')} for i in range(1, n + 1)]
     return pd.DataFrame(users)
 
 def generate_products_and_plans():
-    """Generates static product and pricing plan dimensions."""
     print("Generating Products and Plans...")
-    products = [
-        {"product_id": 1, "name": "StreamMax", "category": "Streaming"},
-        {"product_id": 2, "name": "LearnPro", "category": "E-Learning"},
-        {"product_id": 3, "name": "CloudSync", "category": "Cloud Tools"}
-    ]
-    
+    products = [{"product_id": 1, "name": "StreamMax", "category": "Streaming"}, {"product_id": 2, "name": "LearnPro", "category": "E-Learning"}, {"product_id": 3, "name": "CloudSync", "category": "Cloud Tools"}]
     plans = [
         {"plan_id": 1, "product_id": 1, "tier": "Basic", "billing_cycle": "Monthly", "price": 9.99},
         {"plan_id": 2, "product_id": 1, "tier": "Premium", "billing_cycle": "Annual", "price": 99.99},
@@ -53,296 +52,228 @@ def generate_products_and_plans():
     ]
     return pd.DataFrame(products), pd.DataFrame(plans)
 
-def generate_support_tickets(n, subs_df):
-    """Generates support tickets with sentiment perfectly correlated to churn."""
-    print(f"Generating {n} Support Tickets with Sentiment Correlation...")
-    tickets = []
-    
-    # Categorize text for Azure NLP Sentiment Analysis
-    negative_texts = [
-        "I was overcharged on my last billing cycle.",
-        "The app keeps crashing when I try to log in.",
-        "Terrible service, I want a refund immediately!",
-        "I want to cancel my subscription, this is too hard to use."
-    ]
-    positive_neutral_texts = [
-        "How do I upgrade to the Enterprise tier?",
-        "Great platform, just having a minor issue with my profile picture.",
-        "Can I add more seats to my license?",
-        "Where can I find the billing history?"
-    ]
-
-    # Sample subscriptions to assign tickets to
-    sampled_subs = subs_df.sample(n=min(n, len(subs_df)), replace=True).to_dict('records')
-    
-    for ticket_id, sub in enumerate(sampled_subs, 1):
-        user_id = sub['user_id']
-        status = sub['status']
-        start_date = sub['start_date']
-        end_date = sub['end_date'] if pd.notnull(sub['end_date']) else date.today()
-        
-        # --- ML Sentiment Pattern ---
-        if status == 'cancelled':
-            text = random.choice(negative_texts)
-            category = random.choice(["billing", "technical", "cancellation"])
-            # The angry ticket happens 1 to 15 days before they cancel
-            ticket_date = end_date - timedelta(days=random.randint(1, 15))
-            # Ensure ticket_date isn't before start_date
-            ticket_date = max(start_date, ticket_date) 
-        else:
-            text = random.choice(positive_neutral_texts)
-            category = random.choice(["general", "feedback", "technical"])
-            # Random date during their active period
-            days_active = (end_date - start_date).days
-            ticket_date = start_date + timedelta(days=random.randint(0, max(0, days_active)))
-
-        tickets.append({
-            "ticket_id": ticket_id,
-            "user_id": user_id,
-            "category": category,
-            "description": text,
-            "status": random.choice(["Open", "Closed"]),
-            "created_date": ticket_date
-        })
-        
-    return pd.DataFrame(tickets)
-
 def generate_subs_and_payments(num_subs, users_df, plans_df):
-    """Generates highly correlated subscriptions and their resulting payments."""
     print(f"Generating {num_subs} Subscriptions and mapping Payments...")
-    
     users_list = users_df['user_id'].tolist()
     plan_list = plans_df['plan_id'].tolist()
-    
     user_signup_dict = dict(zip(users_df['user_id'], pd.to_datetime(users_df['signup_date']).dt.date))
     plan_dict = plans_df.set_index('plan_id').to_dict('index')
     
-    subscriptions = []
-    payments = []
+    subscriptions, payments = [], []
     payment_id_counter = 1
     today = date.today()
     
     for sub_id in range(1, num_subs + 1):
         user_id = random.choice(users_list)
         plan_id = random.choice(plan_list)
-        plan_details = plan_dict[plan_id]
+        start_date = fake.date_between_dates(date_start=user_signup_dict[user_id], date_end=today)
+        status = random.choices(['active', 'cancelled', 'expired', 'trial'], weights=[0.60, 0.25, 0.10, 0.05], k=1)[0]
         
-        user_signup = user_signup_dict[user_id]
-        start_date = fake.date_between_dates(date_start=user_signup, date_end=today)
+        end_date = fake.date_between_dates(date_start=start_date, date_end=today) if status in ['cancelled', 'expired'] else (start_date + relativedelta(days=14) if status == 'trial' else None)
+        subscriptions.append({"subscription_id": sub_id, "user_id": user_id, "plan_id": plan_id, "status": status, "start_date": start_date, "end_date": end_date})
         
-        status = random.choices(
-            ['active', 'cancelled', 'expired', 'trial'], 
-            weights=[0.60, 0.25, 0.10, 0.05], k=1)[0]
-        
-        if status in ['cancelled', 'expired']:
-            end_date = fake.date_between_dates(date_start=start_date, date_end=today)
-        elif status == 'trial':
-            end_date = start_date + relativedelta(days=14)
-        else:
-            end_date = None 
-            
-        subscriptions.append({
-            "subscription_id": sub_id,
-            "user_id": user_id,
-            "plan_id": plan_id,
-            "status": status,
-            "start_date": start_date,
-            "end_date": end_date
-        })
-        
-        if status == 'trial':
-            continue 
+        if status == 'trial': continue 
             
         current_payment_date = start_date
-        billing_cycle = plan_details['billing_cycle']
-        price = plan_details['price']
+        billing_cycle, price = plan_dict[plan_id]['billing_cycle'], plan_dict[plan_id]['price']
         cutoff_date = end_date if end_date else today
         
         while current_payment_date <= cutoff_date:
             payment_status = "successful"
+            is_last_payment_before_cancel = (status == 'cancelled') and ((billing_cycle == 'Monthly' and current_payment_date + relativedelta(months=1) > cutoff_date) or (billing_cycle == 'Annual' and current_payment_date + relativedelta(years=1) > cutoff_date))
             
-            # ML Feature: Make the last payment before cancellation fail
-            is_last_payment_before_cancel = (status == 'cancelled') and \
-                ((billing_cycle == 'Monthly' and current_payment_date + relativedelta(months=1) > cutoff_date) or \
-                 (billing_cycle == 'Annual' and current_payment_date + relativedelta(years=1) > cutoff_date))
-            
-            if is_last_payment_before_cancel or random.random() < 0.02:
-                payment_status = "failed"
-            
-            payments.append({
-                "payment_id": payment_id_counter,
-                "subscription_id": sub_id,
-                "user_id": user_id,
-                "amount": price,
-                "currency": "USD", 
-                "status": payment_status,
-                "payment_date": current_payment_date
-            })
-            
+            if is_last_payment_before_cancel or random.random() < 0.02: payment_status = "failed"
+            payments.append({"payment_id": payment_id_counter, "subscription_id": sub_id, "user_id": user_id, "amount": price, "currency": "USD", "status": payment_status, "payment_date": current_payment_date})
             payment_id_counter += 1
-            if billing_cycle == 'Monthly':
-                current_payment_date += relativedelta(months=1)
-            elif billing_cycle == 'Annual':
-                current_payment_date += relativedelta(years=1)
+            current_payment_date += relativedelta(months=1) if billing_cycle == 'Monthly' else relativedelta(years=1)
 
     return pd.DataFrame(subscriptions), pd.DataFrame(payments)
 
-def generate_usage_events(subs_df, products_df):
-    """Generates usage events with a built-in churn correlation pattern for ML."""
-    print("Generating Usage Events (simulating behavioral churn patterns)...")
+def generate_support_tickets(n, subs_df):
+    print(f"Generating {n} Support Tickets...")
+    tickets = []
     
+    # Expanded corpora for Azure AI Sentiment Analysis
+    negative_texts = [
+        "I was overcharged on my last billing cycle.", "The app keeps crashing when I try to log in.",
+        "Terrible service, I want a refund immediately!", "I want to cancel my subscription, this is too hard to use.",
+        "Your customer support is unresponsive.", "The video buffering is completely unacceptable.",
+        "Why did my price go up without any warning?", "I cannot reset my password, the link is broken.",
+        "This platform is a waste of money.", "Features are missing that were promised during the trial.",
+        "I am being billed for a canceled account!", "The data synchronization is constantly failing."
+    ]
+    positive_neutral_texts = [
+        "How do I upgrade to the Enterprise tier?", "Great platform, just having a minor issue with my profile picture.",
+        "Can I add more seats to my license?", "Where can I find the billing history?",
+        "I love the new UI update, very clean.", "Is there a student discount available?",
+        "How do I export my usage reports to PDF?", "The platform is running very smoothly today.",
+        "Can you help me understand the difference between Basic and Premium?", "Excellent video quality on the streaming service.",
+        "Are there any upcoming features on the roadmap?", "Just submitting feedback: the mobile app works great."
+    ]
+    
+    sampled_subs = subs_df.sample(n=min(n, len(subs_df)), replace=True).to_dict('records')
+    
+    for ticket_id, sub in enumerate(sampled_subs, 1):
+        if sub['status'] == 'cancelled':
+            text, category = random.choice(negative_texts), random.choice(["billing", "technical", "cancellation"])
+            end_date = sub['end_date'] if pd.notnull(sub['end_date']) else date.today()
+            ticket_date = max(sub['start_date'], end_date - timedelta(days=random.randint(1, 15)))
+        else:
+            text, category = random.choice(positive_neutral_texts), random.choice(["general", "feedback", "technical"])
+            end_date = sub['end_date'] if pd.notnull(sub['end_date']) else date.today()
+            ticket_date = sub['start_date'] + timedelta(days=random.randint(0, max(0, (end_date - sub['start_date']).days)))
+
+        tickets.append({"ticket_id": ticket_id, "user_id": sub['user_id'], "category": category, "description": text, "status": random.choice(["Open", "Closed"]), "created_date": ticket_date})
+        
+    return pd.DataFrame(tickets)
+
+def generate_usage_events(subs_df, products_df):
+    print("Generating Usage Events...")
     events = []
     event_id_counter = 1
-    today = date.today()
-    
     products_list = products_df['product_id'].tolist()
     event_types = ["Login", "content_view", "feature_used", "session_end"]
     
-    # We iterate through the generated subscriptions to ensure events match the user's timeline
     for _, sub in subs_df.iterrows():
-        user_id = sub['user_id']
-        status = sub['status']
-        start_date = sub['start_date']
-        
-        # Determine the active window
-        if pd.notnull(sub['end_date']):
-            end_date = sub['end_date']
-        else:
-            end_date = today
+        days_active = ((sub['end_date'] if pd.notnull(sub['end_date']) else date.today()) - sub['start_date']).days
+        if days_active <= 0: continue
             
-        days_active = (end_date - start_date).days
-        if days_active <= 0:
-            continue
-            
-        # Simulate 1 to 3 events per day active (scaled down for local testing)
-        num_user_events = days_active * random.randint(1, 3)
-        
-        # Cap events per user so the script doesn't take 10 minutes to run
-        if num_user_events > 300:
-            num_user_events = 300
-
+        num_user_events = min(days_active * random.randint(1, 3), 300)
         for _ in range(num_user_events):
-            # --- THE AZURE ML CHURN PATTERN ---
-            if status == 'cancelled':
-                # For churning users: 85% of their activity happens in the first 70% of their subscription time
-                # This creates a steep "activity drop-off" feature right before they cancel.
-                if random.random() < 0.85:
-                    active_days = random.randint(0, int(days_active * 0.70))
-                else:
-                    active_days = random.randint(int(days_active * 0.70), days_active)
-            else:
-                # For active/trial users: Uniform random activity across their whole timeline
-                active_days = random.randint(0, days_active)
-                
-            event_date = start_date + timedelta(days=active_days)
-            
-            # Add a random time of day to the date
-            event_time = datetime.combine(event_date, datetime.min.time()) + \
-                         timedelta(hours=random.randint(0, 23), minutes=random.randint(0, 59))
-            
-            events.append({
-                "event_id": event_id_counter,
-                "user_id": user_id,
-                "product_id": random.choice(products_list),
-                # Weight the events: mostly viewing content, occasional logins/session ends
-                "event_type": random.choices(event_types, weights=[0.15, 0.60, 0.20, 0.05])[0],
-                "event_time": event_time
-            })
-            
+            active_days = random.randint(0, int(days_active * 0.70)) if (sub['status'] == 'cancelled' and random.random() < 0.85) else random.randint(0, days_active)
+            event_time = datetime.combine(sub['start_date'] + timedelta(days=active_days), datetime.min.time()) + timedelta(hours=random.randint(0, 23), minutes=random.randint(0, 59))
+            events.append({"event_id": event_id_counter, "user_id": sub['user_id'], "product_id": random.choice(products_list), "event_type": random.choices(event_types, weights=[0.15, 0.60, 0.20, 0.05])[0], "event_time": event_time})
             event_id_counter += 1
 
-    events_df = pd.DataFrame(events)
-    # Sort by time so the log file looks realistic!
-    events_df = events_df.sort_values(by='event_time').reset_index(drop=True)
-    return events_df
+    return pd.DataFrame(events).sort_values(by='event_time').reset_index(drop=True)
 
 def generate_licenses_and_allocations(subs_df, users_df):
-    """Generates B2B licenses ensuring allocations never exceed max_seats."""
     print("Generating B2B License Keys and Allocations...")
-    
-    # We simulate B2B by picking a subset of active subscriptions
     b2b_subs = subs_df[subs_df['status'] == 'active'].sample(frac=0.10, random_state=42)
-    
-    license_keys = []
-    allocations = []
-    license_id_counter = 1
-    allocation_id_counter = 1
-    
+    license_keys, allocations = [], []
+    license_id_counter, allocation_id_counter = 1, 1
     all_users = users_df['user_id'].tolist()
     
     for _, sub in b2b_subs.iterrows():
-        sub_id = sub['subscription_id']
         max_seats = random.choice([5, 10, 20, 50])
+        license_keys.append({"license_id": license_id_counter, "subscription_id": sub['subscription_id'], "key_string": fake.uuid4(), "max_seats": max_seats})
         
-        license_keys.append({
-            "license_id": license_id_counter,
-            "subscription_id": sub_id,
-            "key_string": fake.uuid4(),
-            "max_seats": max_seats
-        })
-        
-        # Data Quality Rule: Active seats must be <= max_seats
-        num_allocated = random.randint(1, max_seats) 
-        allocated_users = random.sample(all_users, num_allocated)
-        
-        for u_id in allocated_users:
-            allocations.append({
-                "allocation_id": allocation_id_counter,
-                "license_id": license_id_counter,
-                "user_id": u_id,
-                "activation_date": sub['start_date'] + timedelta(days=random.randint(0, 5)),
-                "deactivation_date": None, # Still active
-                "status": "active"
-            })
+        for u_id in random.sample(all_users, random.randint(1, max_seats)):
+            allocations.append({"allocation_id": allocation_id_counter, "license_id": license_id_counter, "user_id": u_id, "activation_date": sub['start_date'] + timedelta(days=random.randint(0, 5)), "deactivation_date": None, "status": "active"})
             allocation_id_counter += 1
-            
         license_id_counter += 1
         
     return pd.DataFrame(license_keys), pd.DataFrame(allocations)
 
 # ==========================================
-# MAIN EXECUTION PIPELINE
+# 2. EXPORT & INGESTION FUNCTIONS
+# ==========================================
+def generate_batched_sql_inserts(df: pd.DataFrame, table_name: str, file_path: str):
+    print(f"Generating SQL script for {table_name}...")
+    with open(file_path, 'w', encoding='utf-8') as f:
+        f.write(f"-- Auto-generated SQL INSERTS for {table_name}\nBEGIN TRANSACTION;\n\n")
+        columns = ", ".join(df.columns)
+        for i in range(0, len(df), SQL_BATCH_SIZE):
+            batch = df.iloc[i:i+SQL_BATCH_SIZE]
+            f.write(f"INSERT INTO {table_name} ({columns}) VALUES\n")
+            values_list = []
+            for _, row in batch.iterrows():
+                row_vals = ["NULL" if pd.isna(val) else str(val) if isinstance(val, (int, float)) else f"'{str(val).replace(chr(39), chr(39)+chr(39))}'" for val in row]
+                values_list.append("(" + ", ".join(row_vals) + ")")
+            f.write(",\n".join(values_list) + ";\n\n")
+        f.write("COMMIT;\n")
+
+def upload_to_adls(local_path: str, adls_path: str, service_client: DataLakeServiceClient):
+    try:
+        file_client = service_client.get_file_system_client(FILE_SYSTEM_NAME).get_file_client(adls_path)
+        with open(local_path, "rb") as data:
+            file_client.upload_data(data, overwrite=True)
+        print(f"  -> Uploaded: {adls_path}")
+    except Exception as e:
+        print(f"  -> Failed ADLS upload for {local_path}: {e}")
+
+def export_partitioned_csv(df: pd.DataFrame, base_name: str, date_column: str, adls_client: DataLakeServiceClient):
+    """Handles Bunkatsu (Partitioning) logic for DataFrames before upload."""
+    print(f"\nPartitioning and exporting {base_name}...")
+    
+    # Ensure the date column is datetime to extract year and month
+    df['temp_date'] = pd.to_datetime(df[date_column])
+    df['year'] = df['temp_date'].dt.year
+    df['month'] = df['temp_date'].dt.month
+    
+    grouped = df.groupby(['year', 'month'])
+    
+    for (year, month), group_df in grouped:
+        # Create partitioned directory structure locally
+        partition_dir = f"{OUTPUT_DIR}/{base_name}_partitioned/year={year}/month={month:02d}"
+        os.makedirs(partition_dir, exist_ok=True)
+        
+        local_path = f"{partition_dir}/data.csv"
+        adls_path = f"csv_landing/{base_name}/year={year}/month={month:02d}/data.csv"
+        
+        # Drop temporary columns before saving
+        export_df = group_df.drop(columns=['temp_date', 'year', 'month'])
+        export_df.to_csv(local_path, index=False)
+        
+        if adls_client:
+            upload_to_adls(local_path, adls_path, adls_client)
+
+def export_and_ingest(users_df, products_df, plans_df, subs_df, payments_df, tickets_df, events_df, keys_df, allocs_df):
+    print("\nStarting Data Export and Kiban [Infrastructure] Ingestion Phase...")
+    
+    # 1. SQL Generation (Now includes license_allocations)
+    generate_batched_sql_inserts(products_df, "products", f"{SQL_OUTPUT_DIR}/products_insert.sql")
+    generate_batched_sql_inserts(plans_df, "subscription_plans", f"{SQL_OUTPUT_DIR}/plans_insert.sql")
+    generate_batched_sql_inserts(keys_df, "license_keys", f"{SQL_OUTPUT_DIR}/license_keys_insert.sql")
+    generate_batched_sql_inserts(allocs_df, "license_allocations", f"{SQL_OUTPUT_DIR}/license_allocations_insert.sql")
+
+    # Initialize ADLS Client
+    adls_client = None
+    if ADLS_CONNECTION_STRING:
+        try:
+            adls_client = DataLakeServiceClient.from_connection_string(ADLS_CONNECTION_STRING)
+            print("ADLS2 Client connected successfully.")
+        except Exception as e:
+            print(f"ADLS2 connection failed: {e}")
+
+    # 2. Standard CSV Exports (Users and Tickets)
+    standard_csvs = {"users.csv": users_df, "support_tickets.csv": tickets_df}
+    print("\nExporting Standard CSV files...")
+    for filename, df in standard_csvs.items():
+        local_path = f"{OUTPUT_DIR}/{filename}"
+        df.to_csv(local_path, index=False)
+        if adls_client: upload_to_adls(local_path, f"csv_landing/{filename}", adls_client)
+
+    # 3. Partitioned CSV Exports (Subscriptions and Payments)
+    export_partitioned_csv(subs_df, "subscriptions", "start_date", adls_client)
+    export_partitioned_csv(payments_df, "payments", "payment_date", adls_client)
+
+    # 4. JSON Chunking
+    print("\nChunking and exporting Usage Events (JSON)...")
+    num_chunks = math.ceil(len(events_df) / CHUNK_SIZE_JSON)
+    for i in range(num_chunks):
+        chunk_df = events_df.iloc[i * CHUNK_SIZE_JSON : (i + 1) * CHUNK_SIZE_JSON]
+        filename = f"usage_events_part_{i+1:03d}.json"
+        local_path = f"{OUTPUT_DIR}/{filename}"
+        
+        chunk_df.to_json(local_path, orient='records', date_format='iso', indent=4)
+        if adls_client: upload_to_adls(local_path, f"usage_events_landing/{filename}", adls_client)
+
+    print(f"\nKanryou! [Finished!] Pipeline generated and exported successfully.")
+
+# ==========================================
+# 3. MAIN PIPELINE
 # ==========================================
 def main():
     print("Hajimemashou! (Let's begin!) Pipeline initialized.\n")
-    
-    # 1. Ensure output directory exists
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-
-    # 2. Generate Independent Dimensions
     users_df = generate_users(NUM_USERS)
     products_df, plans_df = generate_products_and_plans()
-
-    # 3. Generate Dependent Facts (Pass dimensions directly)
     subs_df, payments_df = generate_subs_and_payments(NUM_SUBSCRIPTIONS, users_df, plans_df)
     tickets_df = generate_support_tickets(NUM_TICKETS, subs_df)
-    
-    # NEW: Generate usage events based on the subscriptions we just created
     events_df = generate_usage_events(subs_df, products_df)
     keys_df, allocs_df = generate_licenses_and_allocations(subs_df, users_df)
 
-    # 4. Export all files
-    print("\nExporting files to staging directory...")
-    
-    # -> To Azure SQL Staging
-    products_df.to_csv(f"{OUTPUT_DIR}/products_seed.csv", index=False)
-    plans_df.to_csv(f"{OUTPUT_DIR}/plans_seed.csv", index=False)
-    keys_df.to_csv(f"{OUTPUT_DIR}/license_keys.csv", index=False)
-    
-    # -> To ADLS2 Staging (CSV)
-    users_df.to_csv(f"{OUTPUT_DIR}/users.csv", index=False)
-    tickets_df.to_csv(f"{OUTPUT_DIR}/support_tickets.csv", index=False)
-    subs_df.to_csv(f"{OUTPUT_DIR}/subscriptions.csv", index=False)
-    payments_df.to_csv(f"{OUTPUT_DIR}/payments.csv", index=False)
-    allocs_df.to_csv(f"{OUTPUT_DIR}/license_allocations.csv", index=False)
-    
-    # -> To ADLS2 Staging (JSON format, as per your architecture diagram!)
-    # Using 'records' orientation to make it a standard JSON array of objects
-    events_df.to_json(f"{OUTPUT_DIR}/usage_events.json", orient='records', date_format='iso', indent=4)
-
-    print(f"\nKanryou! (Finished!) Pipeline generated:")
-    print(f"- {len(payments_df)} Payments")
-    print(f"- {len(events_df)} Usage Events formatted as JSON")
+    export_and_ingest(users_df, products_df, plans_df, subs_df, payments_df, tickets_df, events_df, keys_df, allocs_df)
 
 if __name__ == "__main__":
     main()
