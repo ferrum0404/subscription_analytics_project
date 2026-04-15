@@ -1,12 +1,12 @@
-import pandas as pd
+import pandas as pd # pyright: ignore[reportMissingModuleSource]
 import random
 import os
 import math
-from faker import Faker
+from faker import Faker # type: ignore
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
-from azure.storage.filedatalake import DataLakeServiceClient
-from dotenv import load_dotenv
+from azure.storage.filedatalake import DataLakeServiceClient # type: ignore
+from dotenv import load_dotenv # pyright: ignore[reportMissingImports]
 
 # ==========================================
 # CONFIGURATION & SETUP
