@@ -15,7 +15,7 @@ The company needs an end-to-end data analytics platform that:
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram.svg)
+![ArchDiagram](ArchDiagram_v2.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
@@ -146,3 +146,11 @@ The data will be generated from a single source (or cut from an existing dataset
 * Engineered the script to strictly adhere to logical chronologies. Payments only generate within active subscription windows, and ticket dates align with user lifecycles, ensuring zero orphaned record
 * Programmed a behavioral decay pattern where churning users experience a steep drop-off in usage_events in the days immediately preceding their cancellation
 * Built logic for enterprise license_keys that guarantees active license_allocations never exceed the defined max_seats limit
+
+## Data Ingestion Phase
+* Setup ADLS2 and Azure SQL Database for ingesting
+* From local to ADLS2 is okay. But not for to Azure SQL Database because of company proxy
+* Upload success from .csv to ADLS2. But not for from .json to ADLS2 due to file size. Need to down-scale the file
+
+## New approach for data generation and ingestion phase
+* From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
