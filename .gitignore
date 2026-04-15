@@ -1,9 +1,9 @@
-data/mock_data_export/license_allocations.csv
-data/mock_data_export/license_keys.csv
-data/mock_data_export/payments.csv
-data/mock_data_export/plans_seed.csv
-data/mock_data_export/products_seed.csv
-data/mock_data_export/subscriptions.csv
-data/mock_data_export/support_tickets.csv
-data/mock_data_export/users.csv
-data/mock_data_export/usage_events.json
+# Generated Data
+*.csv
+*.json
+*.sql
+data/mock_data_export/payments_partitioned
+data/mock_data_export/subscriptions_partitioned
+
+# Azure stuff
+src/.env
