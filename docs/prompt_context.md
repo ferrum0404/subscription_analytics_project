@@ -156,7 +156,7 @@ The data will be generated from a single source (or cut from an existing dataset
 * From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
 
 ## Clarified about Data Ingestion
-It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes. The former doesn't need Airflow because it's self-generated data, unless it's ingesting from live servers, in which case Airflow sensors will be needed. The latter will need Airflow to simulate streaming or batch processing (setting this up is easier because cloud services run 24/7; the former can also create APIs 24/7, but company VDIs aren't online 24/7).
+It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes. The former doesn't need Airflow because it's self-generated data, unless it's ingesting from live servers, in which case Airflow sensors will be needed. The latter will need Airflow to simulate streaming or batch processing (setting this up is easier because cloud services run 24/7; the former can also create APIs 24/7, but the company proxy prevent the upload to Database from live servers, although ADLS2 can be uploaded).
 
 ## New Data Generation and Ingestion to ADLS2 Lakehouse Phase
 1. Data Generation & Export
