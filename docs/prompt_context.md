@@ -154,3 +154,16 @@ The data will be generated from a single source (or cut from an existing dataset
 
 ## New approach for data generation and ingestion phase
 * From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
+
+## Clarified about Data Ingestion
+It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes. The former doesn't need Airflow because it's self-generated data, unless it's ingesting from live servers, in which case Airflow sensors will be needed. The latter will need Airflow to simulate streaming or batch processing (setting this up is easier because cloud services run 24/7; the former can also create APIs 24/7, but company VDIs aren't online 24/7).
+
+## New Data Generation and Ingestion to ADLS2 Lakehouse Phase
+1. Data Generation & Export
+* Create a "staging" container act as a lakehouse and a Database for raw data sources:
+    * payments, subscriptions: partitioned by months and upload to ADLS2 as .csv files
+    * support tickets, users: upload to ADLS2 as .csv files
+    * usage event logs: batchization into smaller _part_XXX.json files and upload to ADLS2
+    * license keys, license allocations, products, plans: convert to SQL scripts and execute in Azure SQL Query Editor
+* Combined the Faker-based mock generation with the export functionality into a single, cohesive data_generator.py script
+* Migrated hardcoded connection strings into a secure .env file and established .gitignore protocols
