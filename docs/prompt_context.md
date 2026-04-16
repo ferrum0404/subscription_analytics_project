@@ -15,7 +15,7 @@ The company needs an end-to-end data analytics platform that:
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram_v2.svg)
+![ArchDiagram](ArchDiagram_v3.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
@@ -156,7 +156,7 @@ The data will be generated from a single source (or cut from an existing dataset
 * From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
 
 ## Clarified about Data Ingestion
-It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes. The former doesn't need Airflow because it's self-generated data, unless it's ingesting from live servers, in which case Airflow sensors will be needed. The latter will need Airflow to simulate streaming or batch processing (setting this up is easier because cloud services run 24/7; the former can also create APIs 24/7, but the company proxy prevent the upload to Database from live servers, although ADLS2 can be uploaded).
+It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes.
 
 ## New Data Generation and Ingestion to ADLS2 Lakehouse Phase
 1. Data Generation & Export
@@ -167,3 +167,8 @@ It's important to distinguish between the phase where data is generated locally 
     * license keys, license allocations, products, plans: convert to SQL scripts and execute in Azure SQL Query Editor
 * Combined the Faker-based mock generation with the export functionality into a single, cohesive data_generator.py script
 * Migrated hardcoded connection strings into a secure .env file and established .gitignore protocols
+
+## Setup VM for Data Ingestion and Future Demo
+* Successfully set up VM for uploading csv files to ADLS2 and automatically run .sql files to Azure SQL Database
+* Prepared for setting up Airflow in this VM
+* Prepared for batch export and real-time streaming data demo in the future
