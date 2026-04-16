@@ -94,14 +94,14 @@ pandas==2.3.3
 parso==0.8.6
 pathspec==1.0.4
 pendulum==3.2.0
-pexpect==4.9.0
+pexpect==4.9.0 ; sys_platform != 'win32'
 platformdirs==4.9.2
 pluggy==1.6.0
 prompt_toolkit==3.0.52
 protobuf==6.33.5
 psutil==7.2.2
 psycopg2-binary==2.9.11
-ptyprocess==0.7.0
+ptyprocess==0.7.0 ; sys_platform != 'win32'
 pure_eval==0.2.3
 py4j==0.10.9.9
 pycparser==3.0
@@ -113,7 +113,7 @@ PyJWT==2.11.0
 pymongo==4.16.0
 pyodbc==5.3.0
 pyspark==4.1.1
-python-daemon==3.1.2
+python-daemon==3.1.2 ; sys_platform != 'win32'
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.1
 python-multipart==0.0.22
@@ -155,7 +155,7 @@ universal_pathlib==0.2.6
 urllib3==2.6.3
 uuid6==2025.0.1
 uvicorn==0.40.0
-uvloop==0.22.1
+uvloop==0.22.1 ; sys_platform != 'win32'
 watchfiles==1.1.1
 wcwidth==0.6.0
 websockets==16.0
