@@ -8,9 +8,23 @@ The company needs an end-to-end data analytics platform that:
 - Leverages Azure AI services (AI-900 scope) for sentiment analysis on support tickets and intelligent recommendations 
 - Delivers interactive dashboards for business stakeholders showing key SaaS metrics (MRR, ARR, Churn Rate, LTV, CAC)
 
+## Key SaaS / Subcription Metrics
+**Metric** | **Formula/Logic** | **Business Meaning**|
+-----------|-------------------|---------------------|
+MRR (Monthly Recurring Revenue) | SUM of active subscription monthly prices (annualize yearly plans / 12) | Core revenue health indicator |
+ARR (Annual Recurring Revenue) | MRR * 12 | Yearly revenue projection |
+Churn Rate | (Cancelled subscriptions in period) / (Active at start of period) * 100 | Customer retention health |
+Retention Rate | 1 - Churn Rate | Inverse of churn |
+LTV (Lifetime Value) | Average Revenue per user * Average Subscription Lifespan | Long-term customer value |
+CAC Ratio | LTV / Customer Acquisition Cost | Unit economics efficiency |
+License Utilization | (Allocated seats) / (Max seats) * 100 | B2B license efficiency |
+Cohort Retention | % of users from signup cohort still active after N months | Retention over time |
+Expansion Revenue | Revenue from upgrades & add-ons | Growth beyond new sales
+Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Starting MRR * 100 | Overall revenue retention
+
 ## Time estimation
 * Working days, average **6.5 hours** per day
-* Overtime optional, **1 hour** per day, **2 hours** on weekends
+* Overtime optional, **0.5 hour** per day, **2 hours** on weekends
 * Holidays: Ancestor Commemoration Day (April 27th, April 30th, May 1st)
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
@@ -19,11 +33,34 @@ The company needs an end-to-end data analytics platform that:
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
-    * Self-manage with Trello
-    * 2 Sprints with 8 days each sprints, self-write planning, review, retro reports
+    * Self-management with Trello
+    * 6 Phases:
+        * **Phase 1:** Setup environment; Generate data
+        * **Phase 2:** Build database, datalake for data ingestion
+        * **Phase 3:** Build Medallion pipeline
+        * **Phase 4:** Train regression, sentiment analysis model(s)
+        * **Phase 5:** Build PowerBI dashboard
+        * **Phase 6:** Prepare for documentation & presentation
+
+## Documents
+* 1 docx Prompt Document
+* 1 Trello board
+* 1 Gitlab repo
+* 1 100$ Azure account
+
+## Services & Apps
+* Azure SQL Database
+* ADLS2 storage account
+* Azure Databricks
+* Azure ML
+* Language
+* PowerBI
+* Airflow and relating orchestration services
+* Azure VM
 
 ## ERD
-```
+```Javascript
+%% Using Vietnammese comments
 erDiagram
     %% Định nghĩa các bảng và thuộc tính
     users {
@@ -126,21 +163,6 @@ The data will be generated from a single source (or cut from an existing dataset
 (4) Usage event log: I want to set up a backend program that runs and sends events to a log file. However, if the complexity is too high, it can be generated from Python code in .json format. Either method will be uploaded to ADLS2.
 (5) Support tickets: Generated from Python code or crawled dataset on Kaggle, then saved as a .csv. Finally, uploaded to ADLS2
 
-## Documents
-* 1 docx Prompt Document
-* 1 Trello board
-* 1 Gitlab repo
-* 1 100$ Azure account
-
-## Services & Apps
-* Azure SQL Database
-* ADLS2 storage account
-* Azure Databricks
-* Azure ML
-* Language
-* PowerBI
-* Airflow (Maybe Astro on Azure)
-
 ## Data Generation Phase
 * Using data_generator.py to create a cohesive dataset with 9 files: license_allocations.csv, license_keys.csv, payments.csv, plans_seed.csv, products_seed.csv, subscriptions.csv, support_tickets.csv, users.csv, usage_events.json
 * Engineered the script to strictly adhere to logical chronologies. Payments only generate within active subscription windows, and ticket dates align with user lifecycles, ensuring zero orphaned record
@@ -158,8 +180,7 @@ The data will be generated from a single source (or cut from an existing dataset
 ## Clarified about Data Ingestion
 It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes.
 
-## New Data Generation and Ingestion to ADLS2 Lakehouse Phase
-1. Data Generation & Export
+## New Data Generation and Ingestion Phases to ADLS2 Lakehouse
 * Create a "staging" container act as a lakehouse and a Database for raw data sources:
     * payments, subscriptions: partitioned by months and upload to ADLS2 as .csv files
     * support tickets, users: upload to ADLS2 as .csv files
