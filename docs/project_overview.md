@@ -15,6 +15,7 @@
 
 # Q&A (continuous updating)
 1. Thuyết trình mình sẽ có bao nhiêu phút, cần tập trung vào những mục nội dung nào? // Demo, giải thích được platform mình xây dựng. Thời lượng là 30-45p
+2. Theo SOW thì data license phải là DB-to-DataLake. Sao trong pipeline của em lại là insert thẳng từ .sql? // Có nhận ra, nhưng đã muộn. Đồng thời, giả lập một trường hợp có nhiều data sources từ phía clients --> phải convert .csv sang .sql, setup connection lên DB, viết script insert --> độ phức tạp cũng tương đương với việc dùng BULK INSERT để từ .csv trên Data Lake lên DB.
 
 # Data Sources (outdated)
 Tất cả gen từ Faker xuất ra .csv (riêng realtime usage events thì xuất ra JSON)

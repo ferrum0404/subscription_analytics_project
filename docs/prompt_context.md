@@ -193,3 +193,7 @@ It's important to distinguish between the phase where data is generated locally 
 * Successfully set up VM for uploading csv files to ADLS2 and automatically run .sql files to Azure SQL Database
 * Prepared for setting up Airflow in this VM
 * Prepared for batch export and real-time streaming data demo in the future
+
+## Setup Databricks for Medallion Pipeline
+* I created an Entra Authentication for Databricks, then provided the login information to Key Vaults. The information in Key Vaults will connect to the Azure Databricks scope so notebooks can GET it, and from there connect to ADLS2 (In parallel, I granted Contributor permissions to Entra Authentication on ADLS2). 
+* To connect to the database, I sent the SQL Server URI and the previously created username and password (Note that the database must be started first to avoid the "not available" error).
