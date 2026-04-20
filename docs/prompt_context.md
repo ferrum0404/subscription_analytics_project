@@ -219,4 +219,13 @@ It's important to distinguish between the phase where data is generated locally 
 * **Error Handling & Debugging**:
     * Fixed `AnalysisException` regarding unresolved columns by identifying corrupted JSON records.
     * Resolved `ValueError` issues during SQL parsing by isolating data tuples between `VALUES` and `;`.
-* **Schema Definition**: Applied initial schemas (StructType) to raw data to facilitate the move toward a structured Lakehouse. 
+* **Schema Definition**: Applied initial schemas (StructType) to raw data to facilitate the move toward a structured Lakehouse.
+
+## Silver Layer (Local Testing)
+* **Anomaly Resolution Strategy Defined:** Analyzed the specific data quality errors introduced during the generation phase and mapped them to precise PySpark transformation functions.
+* **Users Table Cleansing Engineered:** Drafted logic to resolve NULL country fields by applying default constraints and implemented string standardization (trimming and capitalization) for acquisition channels.
+* **Payments Table Correction Implemented:** Designed the transformation to mathematically correct negative payment amounts using absolute value functions, and established a fallback strategy for missing currency codes.
+* **Support Tickets Deduplication Executed:** Applied primary key-based deduplication logic to eliminate redundant rows caused by simulated system retry bugs.
+* **Usage Events Temporal Filtering Applied:** Built a deterministic filter to drop anomalous records containing future timestamps, ensuring chronological integrity.
+* **Strict Schema Enforcement Applied:** Drafted the code to cast raw strings and inferred types into strict Lakehouse data types (IntegerType, DecimalType, DateType, TimestampType) across all dimensional and transactional tables.
+* **Auditability Maintained:** Added the `silver_processing_time` metadata column across all Silver layer tables to ensure robust lineage tracking within data infrastructure.
