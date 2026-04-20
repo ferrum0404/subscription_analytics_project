@@ -17,9 +17,9 @@ Faker.seed(42)
 random.seed(42)
 
 NUM_USERS = 5000
-NUM_SUBSCRIPTIONS = 5000
-NUM_TICKETS = 500
-CHUNK_SIZE_JSON = 50000 
+NUM_SUBSCRIPTIONS = 20000
+NUM_TICKETS = 2000
+CHUNK_SIZE_JSON = 5000
 SQL_BATCH_SIZE = 1000
 
 OUTPUT_DIR = "../data/mock_data_export"
@@ -166,6 +166,44 @@ def generate_licenses_and_allocations(subs_df, users_df):
     return pd.DataFrame(license_keys), pd.DataFrame(allocations)
 
 # ==========================================
+# 1.5. ANOMALY INJECTION (Dirty-rization)
+# ==========================================
+def inject_anomalies(users_df, payments_df, tickets_df, events_df):
+    print("Injecting Deta Hinshitsu [Data Quality] anomalies...")
+    
+    # 1. Users: NULLs and Formatting Issues
+    # Inject NULLs into the country column (5% of data)
+    null_country_idx = users_df.sample(frac=0.05, random_state=42).index
+    users_df.loc[null_country_idx, 'country'] = np.nan
+    
+    # Inject inconsistent casing and trailing spaces into acquisition_channel (10% of data)
+    dirty_channel_idx = users_df.sample(frac=0.10, random_state=42).index
+    users_df.loc[dirty_channel_idx, 'acquisition_channel'] = users_df.loc[dirty_channel_idx, 'acquisition_channel'].apply(
+        lambda x: f"  {str(x).lower()}  " if pd.notnull(x) else x
+    )
+
+    # 2. Payments: Logical Outliers and Missing Data
+    # Inject negative payment amounts (2% of data) to simulate processing errors
+    neg_amount_idx = payments_df.sample(frac=0.02, random_state=42).index
+    payments_df.loc[neg_amount_idx, 'amount'] = payments_df.loc[neg_amount_idx, 'amount'] * -1
+    
+    # Drop currency codes to simulate missing payload data (3% of data)
+    null_currency_idx = payments_df.sample(frac=0.03, random_state=42).index
+    payments_df.loc[null_currency_idx, 'currency'] = np.nan
+
+    # 3. Tickets: Duplicates
+    # Duplicate 5% of support tickets to simulate system retry bugs
+    duplicates = tickets_df.sample(frac=0.05, random_state=42)
+    tickets_df = pd.concat([tickets_df, duplicates], ignore_index=True)
+    
+    # 4. Usage Events: Future Dates
+    # Inject impossible future dates into usage events (1% of data)
+    future_date_idx = events_df.sample(frac=0.01, random_state=42).index
+    events_df.loc[future_date_idx, 'event_time'] = events_df.loc[future_date_idx, 'event_time'] + pd.Timedelta(days=3650)
+
+    return users_df, payments_df, tickets_df, events_df
+
+# ==========================================
 # 2. EXPORT & INGESTION FUNCTIONS
 # ==========================================
 def generate_batched_sql_inserts(df: pd.DataFrame, table_name: str, file_path: str):
@@ -254,7 +292,7 @@ def export_and_ingest(users_df, products_df, plans_df, subs_df, payments_df, tic
     for i in range(num_chunks):
         chunk_df = events_df.iloc[i * CHUNK_SIZE_JSON : (i + 1) * CHUNK_SIZE_JSON]
         filename = f"usage_events_part_{i+1:03d}.json"
-        local_path = f"{OUTPUT_DIR}/{filename}"
+        local_path = f"{OUTPUT_DIR}/usage_events/{filename}"
         
         chunk_df.to_json(local_path, orient='records', date_format='iso', indent=4)
         if adls_client: upload_to_adls(local_path, f"usage_events_landing/{filename}", adls_client)
@@ -272,6 +310,9 @@ def main():
     tickets_df = generate_support_tickets(NUM_TICKETS, subs_df)
     events_df = generate_usage_events(subs_df, products_df)
     keys_df, allocs_df = generate_licenses_and_allocations(subs_df, users_df)
+
+    # Inject anomalies before exporting
+    users_df, payments_df, tickets_df, events_df = inject_anomalies(users_df, payments_df, tickets_df, events_df)
 
     export_and_ingest(users_df, products_df, plans_df, subs_df, payments_df, tickets_df, events_df, keys_df, allocs_df)
 
