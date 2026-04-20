@@ -29,7 +29,7 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram_v3.svg)
+![ArchDiagram](ArchDiagram_v4.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
@@ -197,3 +197,26 @@ It's important to distinguish between the phase where data is generated locally 
 ## Setup Databricks for Medallion Pipeline
 * I created an Entra Authentication for Databricks, then provided the login information to Key Vaults. The information in Key Vaults will connect to the Azure Databricks scope so notebooks can GET it, and from there connect to ADLS2 (In parallel, I granted Contributor permissions to Entra Authentication on ADLS2). 
 * To connect to the database, I sent the SQL Server URI and the previously created username and password (Note that the database must be started first to avoid the "not available" error).
+
+## Colab - VS Code Setup
+* Successfully established a remote connection allowing to use VS Code while leveraging Google's cloud compute.
+* Google Drive Integration: Mounted persistent storage to the Colab runtime to ensure data survives session restarts.
+
+## Injecting Data Anomalies
+* Modified the script to inject realistic data quality issues (NULLs, inconsistent casing, negative payments, and duplicate tickets) to properly test the Silver layer transformations.
+
+## Bronze Layer (Local Testing)
+* **CSV Ingestion**:
+    * Processed `Users`, `Subscriptions`, and `Payments` files.
+    * Implemented partition discovery for `subscriptions_partitioned` and `payments_partitioned` using Hive-style directory structures (`year=X/month=Y`).
+* **JSON Event Processing**:
+    * Resolved the `[CONFLICTING_DIRECTORY_STRUCTURES]` error by isolating entity paths.
+    * Handled multi-line formatting issues by implementing the `multiline=true` option to parse nested `usage_events.json` records.
+* **SQL Script Extraction**:
+    * Developed a robust, multi-block Python parser to extract data from `.sql` insertion scripts.
+    * Successfully processed `Products`, `Subscription Plans`, `License Keys`, and `License Allocations`
+* **Metadata Enrichment**: Appended `ingestion_timestamp` and `source_system` to every record in every table to ensure full auditability in the lineage.
+* **Error Handling & Debugging**:
+    * Fixed `AnalysisException` regarding unresolved columns by identifying corrupted JSON records.
+    * Resolved `ValueError` issues during SQL parsing by isolating data tuples between `VALUES` and `;`.
+* **Schema Definition**: Applied initial schemas (StructType) to raw data to facilitate the move toward a structured Lakehouse. 
