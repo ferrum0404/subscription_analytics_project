@@ -1,12 +1,19 @@
 # Mock Project for end-to-end digital subscription & license management platform
+## Business Context
+A company operates a digital subscription & license management platform - similar to ecosystems like Netflix, Spotify, or LinkedIn Learning - offering multiple products/services under various subscription tiers (Free Trial, Basic, Premium, Enterprise). The platform manages: 
+- Subscription Plans: Monthly/Annual plans across product lines (e.g., Streaming, E-Learning, Cloud Tools, Creative Suite).
+- License Keys: Per-seat or per-device license allocation for B2B enterprise customers.
+- User Lifecycle: Sign-up → Trial → Conversion → Active → Renewal/Churn.
+- Revenue Streams: Recurring subscriptions, license upgrades, add-ons, enterprise deals.
+
 ## Requirements
 The company needs an end-to-end data analytics platform that: 
-- Ingests subscription events, license transactions, and user activity data from multiple sources (transactional DB, event streams via CSV/API, CRM exports) 
-- Transforms and loads data into a Lakehouse architecture on Azure / Databricks 
-- Orchestrates the data pipeline using Apache Airflow 
-- Applies Machine Learning models to predict churn, forecast Monthly Recurring Revenue (MRR), and segment subscribers 
-- Leverages Azure AI services (AI-900 scope) for sentiment analysis on support tickets and intelligent recommendations 
-- Delivers interactive dashboards for business stakeholders showing key SaaS metrics (MRR, ARR, Churn Rate, LTV, CAC)
+- Ingests subscription events, license transactions, and user activity data from multiple sources (transactional DB, event streams via CSV/API, CRM exports).
+- Transforms and loads data into a Lakehouse architecture on Azure/Databricks. 
+- Orchestrates the data pipeline using Apache Airflow. 
+- Applies Machine Learning models to predict churn, forecast Monthly Recurring Revenue (MRR), and segment subscribers. 
+- Leverages Azure AI services (AI-900 scope) for sentiment analysis on support tickets and intelligent recommendations. 
+- Delivers interactive dashboards for business stakeholders showing key SaaS metrics (MRR, ARR, Churn Rate, LTV, CAC).
 
 ## Key SaaS / Subcription Metrics
 **Metric** | **Formula/Logic** | **Business Meaning**|
@@ -171,11 +178,11 @@ The data will be generated from a single source (or cut from an existing dataset
 
 ## Data Ingestion Phase
 * Setup ADLS2 and Azure SQL Database for ingesting
-* From local to ADLS2 is okay. But not for to Azure SQL Database because of company proxy
+* From local to ADLS2 is okay. But not for to Azure SQL Database because of company proxy (Resolved: Using Azure VM to connect to the Database)
 * Upload success from .csv to ADLS2. But not for from .json to ADLS2 due to file size. Need to down-scale the file
 
 ## New approach for data generation and ingestion phase
-* From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
+From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
 
 ## Clarified about Data Ingestion
 It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes.
