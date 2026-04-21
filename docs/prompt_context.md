@@ -236,3 +236,23 @@ It's important to distinguish between the phase where data is generated locally 
 * **Usage Events Temporal Filtering Applied:** Built a deterministic filter to drop anomalous records containing future timestamps, ensuring chronological integrity.
 * **Strict Schema Enforcement Applied:** Drafted the code to cast raw strings and inferred types into strict Lakehouse data types (IntegerType, DecimalType, DateType, TimestampType) across all dimensional and transactional tables.
 * **Auditability Maintained:** Added the `silver_processing_time` metadata column across all Silver layer tables to ensure robust lineage tracking within data infrastructure.
+
+## Data Generation and Ingestion Separation
+* **Decoupled Generation from Ingestion:** Separated the compute-heavy, local business logic (`data_generator.py`) from the network-bound, external API logic (`data_ingester.py`).
+* **Finalized VM Ingestion Script:** Engineered a highly optimized, unified `data_ingester.py` designed exclusively for your Azure VM, safely combining both ADLS2 data lake staging and Azure SQL database seeding.
+
+## Gold Layer (Local Testing)
+* **Adopted Star Schema:** Decided against wide flat tables in favor of a Star Schema, properly segregating your data into Fact tables (**Jijitsu**) and Dimension tables (**Jigen**) optimized for PowerBI.
+
+### **Dimensional Modeling**
+* **Built `dim_users`:** Engineered an enriched user dimension.
+* **Applied Denormalization:** Successfully calculated and attached `total_lifetime_subscriptions` directly to the user profile.
+* **Enforced BI Compatibility:** Implemented strict null-handling (filling nulls with integer `0` during left joins).
+
+### **Fact Table Construction & Business Logic**
+* **Built `fact_mrr_summary`:** Translated raw subscription and plan data into a monthly aggregated table. Successfully applied logic to annualize yearly plans for accurate MRR contributions and calculated precise churn rates.
+* **Built `fact_license_utilization`:** Engineered the B2B enterprise efficiency metric by calculating the ratio of allocated seats to maximum seats per license.
+
+### **Machine Learning Preparation**
+* **Staged `fact_support_tickets`:** Passed deduplicated ticket data into the Gold layer, formatting it precisely for the upcoming Azure AI Language sentiment analysis model.
+* **Built `fact_daily_usage`:** Aggregated massive raw usage events into daily summaries per user, providing the exact behavioral decay dataset required for your upcoming churn prediction regression model.
