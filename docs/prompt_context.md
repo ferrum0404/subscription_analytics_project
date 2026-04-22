@@ -36,7 +36,7 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram_v4.svg)
+![ArchDiagram](ArchDiagram_v5.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
@@ -45,8 +45,8 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
         * **Phase 1:** Setup environment; Generate data
         * **Phase 2:** Build database, datalake for data ingestion
         * **Phase 3:** Build Medallion pipeline
-        * **Phase 4:** Train regression, sentiment analysis model(s)
-        * **Phase 5:** Build PowerBI dashboard
+        * **Phase 4:** Build PowerBI dashboard
+        * **Phase 5:** Train regression, sentiment analysis model(s)
         * **Phase 6:** Prepare for documentation & presentation
 
 ## Documents
@@ -164,11 +164,11 @@ erDiagram
 ## Data sources
 I'd like to update the information about data sources and ERD to give you a better overview for creating guidelines:
 The data will be generated from a single source (or cut from an existing dataset on Kaggle) and then split and stored in different data sources:
-(1) Product Plans: Generated from Python code, then uploaded to Azure SQL Database
-(2) License: Generated from Python code, then uploaded to Azure SQL Database
+(1) Products & Subscription Plans: Generated from Python code, then uploaded to source Azure SQL Database. After that, table will be uploaded to staging Azure SQL Database.
+(2) Licenses: Generated from Python code, then uploaded to Azure SQL Database. After that, table will be uploaded to staging Azure SQL Database.
 (3) Subscription & Payments: Generated from Python code in .csv format, then uploaded to ADLS2
-(4) Usage event log: I want to set up a backend program that runs and sends events to a log file. However, if the complexity is too high, it can be generated from Python code in .json format. Either method will be uploaded to ADLS2.
-(5) Support tickets: Generated from Python code or crawled dataset on Kaggle, then saved as a .csv. Finally, uploaded to ADLS2
+(4) Usage event logs: I want to set up a backend program that runs and sends events to a log file. However, if the complexity is too high, it can be generated from Python code in .json format. Either method will be uploaded to ADLS2.
+(5) Support tickets: Generated from Python code, then saved as a .csv. Finally, uploaded to ADLS2.
 
 ## Data Generation Phase
 * Using data_generator.py to create a cohesive dataset with 9 files: license_allocations.csv, license_keys.csv, payments.csv, plans_seed.csv, products_seed.csv, subscriptions.csv, support_tickets.csv, users.csv, usage_events.json
@@ -192,7 +192,7 @@ It's important to distinguish between the phase where data is generated locally 
     * payments, subscriptions: partitioned by months and upload to ADLS2 as .csv files
     * support tickets, users: upload to ADLS2 as .csv files
     * usage event logs: batchization into smaller _part_XXX.json files and upload to ADLS2
-    * license keys, license allocations, products, plans: convert to SQL scripts and execute in Azure SQL Query Editor
+    * license keys, license allocations, products, plans: convert to SQL scripts and execute in Azure SQL Query Editor. After that, write a Python script to transfer the data to another staging database
 * Combined the Faker-based mock generation with the export functionality into a single, cohesive data_generator.py script
 * Migrated hardcoded connection strings into a secure .env file and established .gitignore protocols
 
