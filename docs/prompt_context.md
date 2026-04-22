@@ -201,6 +201,13 @@ It's important to distinguish between the phase where data is generated locally 
 * Prepared for setting up Airflow in this VM
 * Prepared for batch export and real-time streaming data demo in the future
 
+## DB-to-DB implementation
+* **Pipeline Engineering:**
+    * Drafted a custom Python migration script (`2_db_to_staging.py`) to move data from `MockProject_db` to `staging_db`.
+    * Implemented `fast_executemany` via `pyodbc` to bypass row-by-row insertion, significantly optimizing write performance for large datasets.
+* **Idempotency (*Bekitousei*) Implementation:**
+    * Engineered a truncate-and-load pattern within the Python script using the `DELETE FROM` command to guarantee repeatable, safe executions without duplicating data.
+
 ## Setup Databricks for Medallion Pipeline
 * I created an Entra Authentication for Databricks, then provided the login information to Key Vaults. The information in Key Vaults will connect to the Azure Databricks scope so notebooks can GET it, and from there connect to ADLS2 (In parallel, I granted Contributor permissions to Entra Authentication on ADLS2). 
 * To connect to the database, I sent the SQL Server URI and the previously created username and password (Note that the database must be started first to avoid the "not available" error).
@@ -242,7 +249,7 @@ It's important to distinguish between the phase where data is generated locally 
 * **Finalized VM Ingestion Script:** Engineered a highly optimized, unified `data_ingester.py` designed exclusively for your Azure VM, safely combining both ADLS2 data lake staging and Azure SQL database seeding.
 
 ## Gold Layer (Local Testing)
-* **Adopted Star Schema:** Decided against wide flat tables in favor of a Star Schema, properly segregating your data into Fact tables (**Jijitsu**) and Dimension tables (**Jigen**) optimized for PowerBI.
+* **Adopted Star Schema:** Decided against wide flat tables in favor of a Star Schema, properly segregating your data into Fact tables and Dimension tables optimized for PowerBI.
 
 ### **Dimensional Modeling**
 * **Built `dim_users`:** Engineered an enriched user dimension.
@@ -256,3 +263,20 @@ It's important to distinguish between the phase where data is generated locally 
 ### **Machine Learning Preparation**
 * **Staged `fact_support_tickets`:** Passed deduplicated ticket data into the Gold layer, formatting it precisely for the upcoming Azure AI Language sentiment analysis model.
 * **Built `fact_daily_usage`:** Aggregated massive raw usage events into daily summaries per user, providing the exact behavioral decay dataset required for your upcoming churn prediction regression model.
+
+## Medallion Architecture on Azure Databricks
+### Bronze Layer Deployment
+* **Unified Ingestion Script (`01_Ingest_Bronze`):** Engineered a single notebook to handle disparate source systems. 
+* **JDBC Integration:** Successfully replaced manual `.sql` script parsing with direct Azure SQL Database extraction via PySpark JDBC.
+* **Format Conversion:** Landed all CSVs, JSON logs, and SQL tables into the ADLS2 lakehouse explicitly formatted as highly performant Delta tables with automated audit metadata (`ingestion_timestamp`, `source_system`).
+* **Immutable Bronze Clarification:** Established the strict architectural rule that the Bronze layer must remain an append-only, immutable history of the source system, while Upserts are reserved exclusively for the Silver layer.
+
+### Silver Layer Refactoring: Incremental Loading
+* **Shifted from Overwrite to Upsert:** Upgraded the `02_Transform_Silver` notebook from computationally wasteful `.mode("overwrite")` operations to enterprise-grade `MERGE INTO` (Upsert) operations.
+* **DRY Implementation:** Built a reusable `execute_upsert` Python helper function to dynamically apply SCD Type 1 logic across all dimension and fact tables cleanly.
+* **Log Append Logic:** Configured immutable telemetry data (`usage_events`) to strictly use `.mode("append")` to save compute costs.
+
+### Gold Layer Deployment & Optimization
+* **Cloud Dimensional Modeling (`03_Aggregate_Gold`):** Deployed your Star Schema logic to Databricks.
+* **Schema Evolution Handled:** Encountered and successfully resolved a Delta Lake schema mismatch safeguard when adding the `total_lifetime_subscriptions` column, utilizing the `.option("overwriteSchema", "true")` mechanism.
+* **Physical File Tuning:** Applied Databricks-native `OPTIMIZE` and `ZORDER` commands to your heavy fact tables (`fact_daily_usage`) and dimension tables to physically colocate data on disk for faster downstream BI and ML queries.
