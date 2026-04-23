@@ -9,3 +9,4 @@ data/mock_data_export/subscriptions_partitioned
 src/.env
 airflow-docker/.env
 airflow-docker/logs
+airflow-docker/dags/__pycache__
