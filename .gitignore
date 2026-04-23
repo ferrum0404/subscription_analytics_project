@@ -1,0 +1,11 @@
+# Generated Data
+*.csv
+*.json
+*.sql
+data/mock_data_export/payments_partitioned
+data/mock_data_export/subscriptions_partitioned
+
+# Azure stuff
+src/.env
+airflow-docker/.env
+airflow-docker/logs
