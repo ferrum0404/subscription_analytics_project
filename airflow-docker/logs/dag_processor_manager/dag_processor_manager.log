@@ -2634,3 +2634,309 @@ File Path                                                                       
 [2026-04-23T07:32:25.399+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
 [2026-04-23T07:32:25.399+0000] {manager.py:741} INFO - There are 0 files in /opt/airflow/dags
 [2026-04-23T07:35:09.199+0000] {manager.py:451} INFO - Exiting gracefully upon receiving signal 15
+[2026-04-23T08:40:26.379+0000] {manager.py:469} INFO - Processing files using up to 2 processes at a time 
+[2026-04-23T08:40:26.385+0000] {manager.py:470} INFO - Process each file at most once every 30 seconds
+[2026-04-23T08:40:26.385+0000] {manager.py:471} INFO - Checking for new files in /opt/airflow/dags every 300 seconds
+[2026-04-23T08:40:26.385+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T08:40:26.388+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T08:40:26.646+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  ----------
+/opt/airflow/dags/initial_load_dag.py    104  0.09s             0           0
+================================================================================
+[2026-04-23T08:40:56.802+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.62s           2026-04-23T08:40:27
+================================================================================
+[2026-04-23T08:41:27.439+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    118  0.01s             1           0  0.09s           2026-04-23T08:40:57
+================================================================================
+[2026-04-23T08:41:57.603+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    125  0.01s             1           0  0.10s           2026-04-23T08:41:27
+================================================================================
+[2026-04-23T08:42:27.737+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    132  0.01s             1           0  0.09s           2026-04-23T08:41:57
+================================================================================
+[2026-04-23T08:42:57.887+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    139  0.01s             1           0  0.09s           2026-04-23T08:42:27
+================================================================================
+[2026-04-23T08:43:28.046+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    146  0.01s             1           0  0.13s           2026-04-23T08:42:58
+================================================================================
+[2026-04-23T08:44:03.059+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    153  0.49s             1           0  0.21s           2026-04-23T08:43:28
+================================================================================
+[2026-04-23T08:45:09.553+0000] {manager.py:1201} ERROR - Processor for /opt/airflow/dags/initial_load_dag.py with PID 153 started at 2026-04-23T08:44:02.015561+00:00 has timed out, killing it.
+[2026-04-23T08:45:18.260+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           0           1  67.19s          2026-04-23T08:45:09
+================================================================================
+[2026-04-23T08:45:33.665+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T08:45:34.457+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T08:46:02.809+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    154  0.35s             0           1  67.19s          2026-04-23T08:45:09
+================================================================================
+[2026-04-23T08:46:34.312+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py    154  32.01s            0           1  67.19s          2026-04-23T08:45:09
+================================================================================
+[2026-04-23T08:46:36.217+0000] {manager.py:451} INFO - Exiting gracefully upon receiving signal 15
+[2026-04-23T08:46:36.311+0000] {manager.py:451} INFO - Exiting gracefully upon receiving signal 15
+[2026-04-23T08:47:15.663+0000] {manager.py:451} INFO - Exiting gracefully upon receiving signal 15
+[2026-04-23T08:47:35.492+0000] {manager.py:469} INFO - Processing files using up to 2 processes at a time 
+[2026-04-23T08:47:35.493+0000] {manager.py:470} INFO - Process each file at most once every 30 seconds
+[2026-04-23T08:47:35.493+0000] {manager.py:471} INFO - Checking for new files in /opt/airflow/dags every 300 seconds
+[2026-04-23T08:47:35.494+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T08:47:35.498+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T08:47:35.587+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  ----------
+/opt/airflow/dags/initial_load_dag.py     64  0.02s             0           0
+================================================================================
+[2026-04-23T08:48:05.709+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.17s           2026-04-23T08:47:35
+================================================================================
+[2026-04-23T08:49:51.823+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py     78  2.01s             1           0  0.15s           2026-04-23T08:48:05
+================================================================================
+[2026-04-23T08:51:40.322+0000] {manager.py:1201} ERROR - Processor for /opt/airflow/dags/initial_load_dag.py with PID 78 started at 2026-04-23T08:49:42.360167+00:00 has timed out, killing it.
+[2026-04-23T08:51:40.578+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           0           1  117.96s         2026-04-23T08:51:40
+================================================================================
+[2026-04-23T08:52:10.638+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  2.52s           2026-04-23T08:51:43
+================================================================================
+[2026-04-23T08:52:35.763+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T08:52:36.613+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T08:52:41.620+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  10.14s          2026-04-23T08:52:23
+================================================================================
+[2026-04-23T08:53:12.365+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py     93  17.96s            1           0  10.14s          2026-04-23T08:52:23
+================================================================================
+[2026-04-23T08:53:44.968+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py     93  50.21s            1           0  10.14s          2026-04-23T08:52:23
+================================================================================
+[2026-04-23T08:54:04.067+0000] {manager.py:1201} ERROR - Processor for /opt/airflow/dags/initial_load_dag.py with PID 93 started at 2026-04-23T08:52:54.271615+00:00 has timed out, killing it.
+[2026-04-23T08:54:17.222+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           0           1  69.80s          2026-04-23T08:54:04
+================================================================================
+[2026-04-23T08:54:50.029+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py     94  15.46s            0           1  69.80s          2026-04-23T08:54:04
+================================================================================
+[2026-04-23T08:55:21.926+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py     94  47.36s            0           1  69.80s          2026-04-23T08:54:04
+================================================================================
+[2026-04-23T08:55:23.975+0000] {manager.py:451} INFO - Exiting gracefully upon receiving signal 15
+[2026-04-23T08:55:41.618+0000] {manager.py:451} INFO - Exiting gracefully upon receiving signal 15
+[2026-04-23T08:57:23.880+0000] {manager.py:469} INFO - Processing files using up to 2 processes at a time 
+[2026-04-23T08:57:23.881+0000] {manager.py:470} INFO - Process each file at most once every 30 seconds
+[2026-04-23T08:57:23.881+0000] {manager.py:471} INFO - Checking for new files in /opt/airflow/dags every 300 seconds
+[2026-04-23T08:57:23.881+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T08:57:23.884+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T08:57:24.010+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  ----------
+/opt/airflow/dags/initial_load_dag.py     51  0.04s             0           0
+================================================================================
+[2026-04-23T09:12:02.847+0000] {manager.py:469} INFO - Processing files using up to 2 processes at a time 
+[2026-04-23T09:12:02.852+0000] {manager.py:470} INFO - Process each file at most once every 30 seconds
+[2026-04-23T09:12:02.852+0000] {manager.py:471} INFO - Checking for new files in /opt/airflow/dags every 300 seconds
+[2026-04-23T09:12:02.852+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T09:12:02.860+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T09:12:03.113+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                                PID  Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  ----------
+/opt/airflow/dags/initial_load_dag.py     83  0.09s             0           0
+================================================================================
+[2026-04-23T09:12:33.325+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.19s           2026-04-23T09:12:23
+================================================================================
+[2026-04-23T09:13:03.582+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.14s           2026-04-23T09:12:53
+================================================================================
+[2026-04-23T09:13:33.816+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.10s           2026-04-23T09:13:23
+================================================================================
+[2026-04-23T09:14:04.000+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.09s           2026-04-23T09:13:53
+================================================================================
+[2026-04-23T09:14:34.138+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.12s           2026-04-23T09:14:24
+================================================================================
+[2026-04-23T09:15:04.341+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.12s           2026-04-23T09:14:54
+================================================================================
+[2026-04-23T09:15:34.480+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.13s           2026-04-23T09:15:24
+================================================================================
+[2026-04-23T09:16:04.686+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.10s           2026-04-23T09:15:54
+================================================================================
+[2026-04-23T09:16:34.824+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.10s           2026-04-23T09:16:24
+================================================================================
+[2026-04-23T09:17:02.995+0000] {manager.py:738} INFO - Searching for files in /opt/airflow/dags
+[2026-04-23T09:17:02.998+0000] {manager.py:741} INFO - There are 1 files in /opt/airflow/dags
+[2026-04-23T09:17:05.040+0000] {manager.py:879} INFO - 
+================================================================================
+DAG File Processing Stats
+
+File Path                              PID    Runtime      # DAGs    # Errors  Last Runtime    Last Run
+-------------------------------------  -----  ---------  --------  ----------  --------------  -------------------
+/opt/airflow/dags/initial_load_dag.py                           1           0  0.09s           2026-04-23T09:16:54
+================================================================================

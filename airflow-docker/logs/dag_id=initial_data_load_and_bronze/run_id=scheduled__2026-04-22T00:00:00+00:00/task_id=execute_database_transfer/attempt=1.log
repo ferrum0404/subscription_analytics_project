@@ -1,0 +1,18 @@
+[2026-04-23T08:43:11.758+0000] {taskinstance.py:1956} INFO - Dependencies all met for dep_context=non-requeueable deps ti=<TaskInstance: initial_data_load_and_bronze.execute_database_transfer scheduled__2026-04-22T00:00:00+00:00 [queued]>
+[2026-04-23T08:43:11.769+0000] {taskinstance.py:1956} INFO - Dependencies all met for dep_context=requeueable deps ti=<TaskInstance: initial_data_load_and_bronze.execute_database_transfer scheduled__2026-04-22T00:00:00+00:00 [queued]>
+[2026-04-23T08:43:11.770+0000] {taskinstance.py:2170} INFO - Starting attempt 1 of 3
+[2026-04-23T08:43:11.790+0000] {taskinstance.py:2191} INFO - Executing <Task(BashOperator): execute_database_transfer> on 2026-04-22 00:00:00+00:00
+[2026-04-23T08:43:11.800+0000] {standard_task_runner.py:60} INFO - Started process 152 to run task
+[2026-04-23T08:43:11.804+0000] {standard_task_runner.py:87} INFO - Running: ['***', 'tasks', 'run', 'initial_data_load_and_bronze', 'execute_database_transfer', 'scheduled__2026-04-22T00:00:00+00:00', '--job-id', '18', '--raw', '--subdir', 'DAGS_FOLDER/initial_load_dag.py', '--cfg-path', '/tmp/tmpf2xpn93e']
+[2026-04-23T08:43:11.808+0000] {standard_task_runner.py:88} INFO - Job 18: Subtask execute_database_transfer
+[2026-04-23T08:43:11.882+0000] {task_command.py:423} INFO - Running <TaskInstance: initial_data_load_and_bronze.execute_database_transfer scheduled__2026-04-22T00:00:00+00:00 [running]> on host 4ed2e6b6bd46
+[2026-04-23T08:43:11.982+0000] {taskinstance.py:2480} INFO - Exporting env vars: AIRFLOW_CTX_DAG_OWNER='huyndn3' AIRFLOW_CTX_DAG_ID='initial_data_load_and_bronze' AIRFLOW_CTX_TASK_ID='execute_database_transfer' AIRFLOW_CTX_EXECUTION_DATE='2026-04-22T00:00:00+00:00' AIRFLOW_CTX_TRY_NUMBER='1' AIRFLOW_CTX_DAG_RUN_ID='scheduled__2026-04-22T00:00:00+00:00'
+[2026-04-23T08:43:11.985+0000] {subprocess.py:63} INFO - Tmp dir root location: /tmp
+[2026-04-23T08:43:11.986+0000] {subprocess.py:75} INFO - Running command: ['/usr/bin/bash', '-c', 'python3 /opt/***/project/src/3_database_transfer.py']
+[2026-04-23T08:43:12.006+0000] {subprocess.py:86} INFO - Output:
+[2026-04-23T08:43:18.006+0000] {subprocess.py:93} INFO - Starting DB to Staging DB Ikou (Migration)...
+[2026-04-23T08:43:18.007+0000] {subprocess.py:93} INFO - Database connection or execution failed: ('HY000', "[HY000] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]Database 'MockProject_db' on server 'sql-mockproject-server.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{EDC4E419-6936-4121-B6D8-93E63D692972}'. (40613) (SQLDriverConnect)")
+[2026-04-23T08:43:18.013+0000] {subprocess.py:97} INFO - Command exited with return code 0
+[2026-04-23T08:43:18.034+0000] {taskinstance.py:1138} INFO - Marking task as SUCCESS. dag_id=initial_data_load_and_bronze, task_id=execute_database_transfer, execution_date=20260422T000000, start_date=20260423T084311, end_date=20260423T084318
+[2026-04-23T08:43:18.072+0000] {local_task_job_runner.py:234} INFO - Task exited with return code 0
+[2026-04-23T08:43:18.087+0000] {taskinstance.py:3280} INFO - 1 downstream tasks scheduled from follow-on schedule check
