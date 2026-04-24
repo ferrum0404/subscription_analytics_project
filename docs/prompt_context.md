@@ -280,3 +280,9 @@ It's important to distinguish between the phase where data is generated locally 
 * **Cloud Dimensional Modeling (`03_Aggregate_Gold`):** Deployed your Star Schema logic to Databricks.
 * **Schema Evolution Handled:** Encountered and successfully resolved a Delta Lake schema mismatch safeguard when adding the `total_lifetime_subscriptions` column, utilizing the `.option("overwriteSchema", "true")` mechanism.
 * **Physical File Tuning:** Applied Databricks-native `OPTIMIZE` and `ZORDER` commands to your heavy fact tables (`fact_daily_usage`) and dimension tables to physically colocate data on disk for faster downstream BI and ML queries.
+
+## Set up Airflow for data pipeline automation
+* Idea: Airflow will be installed on the local machine to increase access speed. Code related to data generation and upload will be executed on the VM, while code related to medallion and machine learning will be executed on Databricks.
+* The connection between the local airflow and the VM was successful by opening a flask server that receives signals from the local machine via HTTPS. When the DAG sends a POST signal to the flask server on the VM, two programs uploading data to ADLS2 and the Azure staging database will be executed.
+* The connection between the local airflow and Databricks was successful by integrating Databricks' personal access token into Airflow.
+Note: The pipeline will start from the moment data is uploaded to ADLS2 and the staging database. The two steps of generating data and inserting it into MockProject_db will be performed manually for the purpose of simulating two data sources.

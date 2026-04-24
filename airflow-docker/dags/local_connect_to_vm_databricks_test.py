@@ -27,7 +27,7 @@ with DAG(
         databricks_conn_id='databricks_default',
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
-            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/Airflow-test',
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/Airflow_Test',
         },
     )
 
