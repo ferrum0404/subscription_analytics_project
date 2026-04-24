@@ -4,16 +4,16 @@ from airflow.providers.http.operators.http import SimpleHttpOperator
 from datetime import datetime, timedelta
 
 default_args = {
-    'owner': 'data_engineer',
+    'owner': 'huyndn3',
     'depends_on_past': False,
     'email_on_failure': False,
     'email_on_retry': False,
-    'retries': 1,
+    'retries': 0,
     'retry_delay': timedelta(minutes=2),
 }
 
 with DAG(
-    dag_id='azure_connectivity_kensho',
+    dag_id='local_connect_to_vm_databricks_test',
     default_args=default_args,
     start_date=datetime(2023, 1, 1),
     schedule_interval=None,
