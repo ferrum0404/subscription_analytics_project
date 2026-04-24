@@ -251,16 +251,16 @@ It's important to distinguish between the phase where data is generated locally 
 ## Gold Layer (Local Testing)
 * **Adopted Star Schema:** Decided against wide flat tables in favor of a Star Schema, properly segregating your data into Fact tables and Dimension tables optimized for PowerBI.
 
-### **Dimensional Modeling**
+### Dimensional Modeling
 * **Built `dim_users`:** Engineered an enriched user dimension.
 * **Applied Denormalization:** Successfully calculated and attached `total_lifetime_subscriptions` directly to the user profile.
 * **Enforced BI Compatibility:** Implemented strict null-handling (filling nulls with integer `0` during left joins).
 
-### **Fact Table Construction & Business Logic**
+### Fact Table Construction & Business Logic
 * **Built `fact_mrr_summary`:** Translated raw subscription and plan data into a monthly aggregated table. Successfully applied logic to annualize yearly plans for accurate MRR contributions and calculated precise churn rates.
 * **Built `fact_license_utilization`:** Engineered the B2B enterprise efficiency metric by calculating the ratio of allocated seats to maximum seats per license.
 
-### **Machine Learning Preparation**
+### Machine Learning Preparation
 * **Staged `fact_support_tickets`:** Passed deduplicated ticket data into the Gold layer, formatting it precisely for the upcoming Azure AI Language sentiment analysis model.
 * **Built `fact_daily_usage`:** Aggregated massive raw usage events into daily summaries per user, providing the exact behavioral decay dataset required for your upcoming churn prediction regression model.
 
@@ -286,3 +286,13 @@ It's important to distinguish between the phase where data is generated locally 
 * The connection between the local airflow and the VM was successful by opening a flask server that receives signals from the local machine via HTTPS. When the DAG sends a POST signal to the flask server on the VM, two programs uploading data to ADLS2 and the Azure staging database will be executed.
 * The connection between the local airflow and Databricks was successful by integrating Databricks' personal access token into Airflow.
 Note: The pipeline will start from the moment data is uploaded to ADLS2 and the staging database. The two steps of generating data and inserting it into MockProject_db will be performed manually for the purpose of simulating two data sources.
+
+## Medallion Initial Load DAG
+### Orchestration & Pipeline Design
+* **Drafted Initial Load DAG:** Engineered the `medallion_initial_load` Airflow DAG specifically tailored for your staging and lakehouse environments.
+* **Established Medallion Dependencies:** Enforced strict sequential execution using Airflow bitshift operators (`trigger_vm_ingestion >> run_bronze >> run_silver >> run_gold`), ensuring downstream layers only trigger upon upstream success.
+
+### Code Resilience & Auto-Recovery
+* **Determined Infrastructure Cause:** Traced the timeout directly to the Azure SQL Database Serverless "auto-pause" feature, which requires a longer wake-up window (cold start) than the default ODBC driver allows.
+* **Engineered Retry Logic:** Replaced static connection calls in `4_database_upload.py` with the modular `establish_resilient_connection()` function, implementing a 30-second delay loop to patiently wait for sleeping databases.
+* **Resolved Connection Bottlenecks:** Refactored the script to handle `SOURCE_DB` and `TARGET_DB` connections independently, preventing the pipeline from failing if one database wakes up slower than the other.
