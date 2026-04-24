@@ -21,7 +21,7 @@ with DAG(
     tags=['infrastructure', 'test'],
 ) as dag:
 
-# Task 1: Test Databricks Connection using an Existing Cluster
+    # Task: Test Databricks Connection using an Existing Cluster
     test_databricks = DatabricksSubmitRunOperator(
         task_id='test_databricks_connection',
         databricks_conn_id='databricks_default',
@@ -31,7 +31,7 @@ with DAG(
         },
     )
 
-    # Task 2: Test Azure VM Connection
+    # Task: Test Azure VM Connection
     trigger_vm_ingestion = SimpleHttpOperator(
         task_id='trigger_azure_vm_ingestion',
         http_conn_id='azure_vm_webhook',
