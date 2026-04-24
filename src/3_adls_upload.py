@@ -11,7 +11,7 @@ load_dotenv()
 # ADLS Config
 ADLS_CONNECTION_STRING = os.getenv("ADLS_CONNECTION_STRING")
 FILE_SYSTEM_NAME = "staging"
-OUTPUT_DIR = "../data/mock_data_export"
+OUTPUT_DIR = "/home/huyndn3/subscription_analytics_project/data/mock_data_export"
 
 # ==========================================
 # ADLS INGESTION FUNCTIONS
