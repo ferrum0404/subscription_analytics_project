@@ -1,6 +1,7 @@
 import pyodbc
 import os
 import sys
+import time
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -27,6 +28,41 @@ INSERT_ORDER = [
 
 # Enforce Bottom-Up hierarchy for DELETES (Children first)
 DELETE_ORDER = list(reversed(INSERT_ORDER))
+
+def establish_resilient_connection(conn_str, db_name, max_retries=5, delay_seconds=30):
+    """
+    Establishes a resilient database connection, handling serverless cold-start timeouts.
+    """
+    # Dynamically append a 60-second timeout to the driver to survive the initial compute wake-up
+    if "Timeout=" not in conn_str:
+        conn_str += "Timeout=60;"
+
+    attempt = 1
+    while attempt <= max_retries:
+        try:
+            print(f"Attempting connection to [{db_name}] (Attempt {attempt}/{max_retries})...")
+            conn = pyodbc.connect(conn_str)
+            print(f"Seikou! (Success!) Connected to [{db_name}].")
+            return conn
+            
+        except pyodbc.OperationalError as e:
+            error_message = str(e)
+            if 'HYT00' in error_message:
+                print(f"Warning: Database cold start detected for [{db_name}]. Serverless compute is waking up.")
+            else:
+                print(f"Warning: Operational database error encountered on [{db_name}]: {error_message}")
+            
+            if attempt < max_retries:
+                print(f"Applying Jidou fukkyuu (auto-recovery). Sleeping for {delay_seconds} seconds...")
+                time.sleep(delay_seconds)
+                attempt += 1
+            else:
+                print(f"Fatal Ijou (Anomaly): Maximum retry attempts reached for [{db_name}].")
+                raise e
+                
+        except Exception as e:
+            print(f"Critical configuration error connecting to [{db_name}]: {e}")
+            raise e
 
 def clear_table(target_cursor, table_name):
     """Executes a DELETE statement against the staging table."""
@@ -63,9 +99,12 @@ def main():
     print("Starting DB to Staging DB Pipeline...")
     
     try:
+        # Establish resilient connections first
+        source_conn = establish_resilient_connection(SOURCE_CONN_STR, SOURCE_DB)
+        target_conn = establish_resilient_connection(TARGET_CONN_STR, TARGET_DB)
+        
         # Utilizing Context Managers ensures connections are closed appropriately
-        with pyodbc.connect(SOURCE_CONN_STR) as source_conn, \
-             pyodbc.connect(TARGET_CONN_STR) as target_conn:
+        with source_conn, target_conn:
             
             source_cursor = source_conn.cursor()
             target_cursor = target_conn.cursor()
@@ -84,16 +123,19 @@ def main():
             target_conn.commit()
             print("\nKanryou! Pipeline completed successfully.")
             
-    except pyodbc.Error as e:
+    except Exception as e:
         # Phase 3: Fail-Fast Error Handling
-        print(f"\nFatal Ijou (Anomaly): Database execution failed: {e}")
-        print("Executing ROLLBACK to protect data integrity.")
+        print(f"\nFatal Ijou (Anomaly): Pipeline execution failed: {e}")
         
-        # Note: If target_conn exists in the current scope, roll back the transaction
+        # Protect data integrity if target connection was established
         if 'target_conn' in locals():
-            target_conn.rollback()
+            print("Executing ROLLBACK to protect data integrity.")
+            try:
+                target_conn.rollback()
+            except Exception as rollback_err:
+                print(f"Rollback failed: {rollback_err}")
             
-        # Exit with a non-zero status code so the orchestrator (e.g., Airflow) marks it as FAILED
+        # Exit with a non-zero status code so the orchestrator (Airflow) marks it as FAILED
         sys.exit(1)
 
 if __name__ == "__main__":
