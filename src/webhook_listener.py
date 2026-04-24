@@ -16,7 +16,7 @@ def run_ingestion():
     try:
         # Suteppu 1: Execute ADLS Upload
         adls_result = subprocess.run(
-            [sys.executable, '3_adls_upload.py'], 
+            [sys.executable, '/home/huyndn3/subscriptions_analytics_project/src/3_adls_upload.py'], 
             capture_output=True, 
             text=True, 
             check=True # Raises CalledProcessError if return code is non-zero
@@ -25,7 +25,7 @@ def run_ingestion():
 
         # Suteppu 2: Execute Database Upload
         db_result = subprocess.run(
-            [sys.executable, '4_database_upload.py'], 
+            [sys.executable, '/home/huyndn3/subscriptions_analytics_project/src/4_database_upload.py'], 
             capture_output=True, 
             text=True, 
             check=True

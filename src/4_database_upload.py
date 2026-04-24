@@ -17,10 +17,10 @@ TARGET_CONN_STR = f"DRIVER={{ODBC Driver 18 for SQL Server}};SERVER={SERVER};DAT
 
 # Tables to migrate based on your schema
 TABLES_TO_MIGRATE = [
+    "license_allocations",
+    "license_keys",
     "products",
     "subscription_plans",
-    "license_keys",
-    "license_allocations"
 ]
 
 def transfer_table_data(source_cursor, target_cursor, table_name):
