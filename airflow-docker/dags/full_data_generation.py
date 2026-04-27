@@ -15,7 +15,7 @@ default_args = {
 
 # Define the DAG
 with DAG(
-    dag_id='01_full_data_generation',
+    dag_id='01_initial_data_generation',
     default_args=default_args,
     start_date=datetime(2023, 1, 1),
     schedule_interval="@once", # Strictly manual trigger. Data generation should not run on a cron schedule.
