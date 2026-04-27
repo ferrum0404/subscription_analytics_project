@@ -1,5 +1,6 @@
 from airflow import DAG
 from airflow.providers.http.operators.http import SimpleHttpOperator
+from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from datetime import datetime, timedelta
 
 # Default arguments for the utility DAG
@@ -14,10 +15,10 @@ default_args = {
 
 # Define the DAG
 with DAG(
-    dag_id='full_data_generation',
+    dag_id='01_full_data_generation',
     default_args=default_args,
     start_date=datetime(2023, 1, 1),
-    schedule_interval=None, # Strictly manual trigger. Data generation should not run on a cron schedule.
+    schedule_interval="@once", # Strictly manual trigger. Data generation should not run on a cron schedule.
     catchup=False,
     tags=['utility', 'setup', 'mock_data'],
 ) as dag:
@@ -44,5 +45,12 @@ with DAG(
         log_response=True
     )
 
+    trigger_pipeline_dag = TriggerDagRunOperator(
+        task_id='trigger_ingestion_and_medallion',
+        trigger_dag_id='02_initial_ingestion_and_medallion',
+        conf={"target_date": "{{ ds }}"}, 
+        wait_for_completion=False 
+    )
+
     # Define strict Junban (sequence)
-    run_data_generator >> run_sql_execution
+    run_data_generator >> run_sql_execution >> trigger_pipeline_dag

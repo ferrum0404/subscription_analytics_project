@@ -13,7 +13,7 @@ default_args = {
 }
 
 with DAG(
-    dag_id='local_connect_to_vm_databricks_test',
+    dag_id='00_local_connect_to_vm_and_databricks',
     default_args=default_args,
     start_date=datetime(2023, 1, 1),
     schedule_interval=None,

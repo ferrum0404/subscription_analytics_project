@@ -15,7 +15,7 @@ default_args = {
 
 # Define the DAG
 with DAG(
-    dag_id='medallion_initial_load',
+    dag_id='02_initial_ingestion_and_medallion',
     default_args=default_args,
     start_date=datetime(2023, 1, 1),
     schedule_interval='@once', # Strictly run once for initial load
