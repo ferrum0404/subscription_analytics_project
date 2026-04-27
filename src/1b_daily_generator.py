@@ -22,8 +22,9 @@ NUM_TICKETS = 2000
 SQL_BATCH_SIZE = 1000
 
 # We use a separate output directory for daily batches to avoid mixing with the initial load
-OUTPUT_DIR = "../data/daily_export"
-SQL_OUTPUT_DIR = "../data/daily_sql_scripts"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, '..', 'data', 'daily_export'))
+SQL_OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, '..', 'data', 'daily_sql_scripts'))
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(SQL_OUTPUT_DIR, exist_ok=True)
 
@@ -170,11 +171,12 @@ def generate_batched_sql_inserts(df: pd.DataFrame, table_name: str, file_path: s
             f.write(",\n".join(values_list) + ";\n\n")
         f.write("COMMIT;\n")
 
-def export_partitioned_csv_local(df: pd.DataFrame, base_name: str, date_column: str):
+def export_partitioned_csv_local(df: pd.DataFrame, base_name: str, date_column: str, target_date):
     if df.empty:
         print(f"  -> Skipping {base_name}: No records for target date.")
         return
 
+    df = df.copy()
     df['temp_date'] = pd.to_datetime(df[date_column])
     df['year'] = df['temp_date'].dt.year
     df['month'] = df['temp_date'].dt.month
@@ -184,7 +186,7 @@ def export_partitioned_csv_local(df: pd.DataFrame, base_name: str, date_column: 
     for (year, month), group_df in grouped:
         partition_dir = f"{OUTPUT_DIR}/{base_name}_partitioned/year={year}/month={month:02d}"
         os.makedirs(partition_dir, exist_ok=True)
-        local_path = f"{partition_dir}/data.csv"
+        local_path = f"{partition_dir}/data_{target_date}.csv"
         
         export_df = group_df.drop(columns=['temp_date', 'year', 'month'])
         export_df.to_csv(local_path, index=False)
@@ -234,8 +236,8 @@ def export_local_data_incremental(target_date, users_df, products_df, plans_df, 
     if not daily_tickets.empty: daily_tickets.to_csv(f"{OUTPUT_DIR}/support_tickets_{target_date}.csv", index=False)
 
     # Partitioned CSVs
-    export_partitioned_csv_local(daily_subs, "subscriptions", "start_date")
-    export_partitioned_csv_local(daily_payments, "payments", "payment_date")
+    export_partitioned_csv_local(daily_subs, "subscriptions", "start_date", target_date)
+    export_partitioned_csv_local(daily_payments, "payments", "payment_date", target_date)
 
     print("\nIncremental batch generation complete. Files staged locally.")
 
