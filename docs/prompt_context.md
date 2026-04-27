@@ -36,7 +36,7 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram_v5.svg)
+![ArchDiagram](ArchDiagram_v6.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
