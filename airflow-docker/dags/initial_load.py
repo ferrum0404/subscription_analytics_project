@@ -25,7 +25,7 @@ with DAG(
 
     # 1. Trigger Data Ingestion on Azure VM
     trigger_vm_ingestion_adls2 = SimpleHttpOperator(
-        task_id='trigger_azure_vm_ingestion',
+        task_id='trigger_azure_vm_ingestion_adls',
         http_conn_id='azure_vm_webhook',
         endpoint='run-ingestion-adls2',
         method='POST',
@@ -35,7 +35,7 @@ with DAG(
     )
 
     trigger_vm_ingestion_db = SimpleHttpOperator(
-        task_id='trigger_azure_vm_ingestion',
+        task_id='trigger_azure_vm_ingestion_db',
         http_conn_id='azure_vm_webhook',
         endpoint='run-ingestion-db',
         method='POST',

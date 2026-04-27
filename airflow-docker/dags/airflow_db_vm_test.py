@@ -21,6 +21,17 @@ with DAG(
     tags=['infrastructure', 'test'],
 ) as dag:
 
+    # Task: Test Azure VM Connection
+    trigger_vm_ingestion = SimpleHttpOperator(
+        task_id='trigger_azure_vm_ingestion',
+        http_conn_id='azure_vm_webhook',
+        endpoint='run-sql-execution',
+        method='POST',
+        headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
+        response_check=lambda response: response.json().get("status") == "success",
+        log_response=True
+    )
+
     # Task: Test Databricks Connection using an Existing Cluster
     test_databricks = DatabricksSubmitRunOperator(
         task_id='test_databricks_connection',
@@ -29,17 +40,6 @@ with DAG(
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/Airflow_Test',
         },
-    )
-
-    # Task: Test Azure VM Connection
-    trigger_vm_ingestion = SimpleHttpOperator(
-        task_id='trigger_azure_vm_ingestion',
-        http_conn_id='azure_vm_webhook',
-        endpoint='run-ingestion',
-        method='POST',
-        headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
-        response_check=lambda response: response.json().get("status") == "success",
-        log_response=True
     )
 
     # Define execution order
