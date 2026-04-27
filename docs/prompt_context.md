@@ -185,7 +185,7 @@ The data will be generated from a single source (or cut from an existing dataset
 From the compiled ERD, create a set of dataframes based on the existing constraints and logic. Then, export those dataframes into different formats for uploading to various platforms using ArchDiagram.
 
 ## Clarified about Data Ingestion
-It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, these are two separate ingestion processes.
+It's important to distinguish between the phase where data is generated locally and transferred to the ADLS2 lakehouse/staging DB, and the phase where data is transferred from ADLS2 to the Bronze layer on Databricks. Although I call both ingestion, only the transfer-to-ADLS2/DB part is the correct one, the other is called "upload".
 
 ## New Data Generation and Ingestion Phases to ADLS2 Lakehouse
 * Create a "staging" container act as a lakehouse and a Database for raw data sources:
