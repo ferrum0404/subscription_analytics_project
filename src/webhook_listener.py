@@ -1,55 +1,77 @@
 from flask import Flask, request, jsonify
 import subprocess
-import sys
+import os
 
 app = Flask(__name__)
-SECRET_TOKEN = "kensho-mock-project-token-2026"
+
+# --- Configuration & Anzensei (Security) ---
+# In a production environment, this token MUST be loaded from .env
+AUTH_TOKEN = "kensho-mock-project-token-2026"
+BASE_DIR = "/home/huyndn3/subscription_analytics_project/src"
+VENV_PYTHON = "/home/huyndn3/mock_venv/bin/python"
+
+def authenticate_request(req):
+    """Validates the Bearer token from the incoming HTTP request."""
+    auth_header = req.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return False
+    token = auth_header.split(" ")[1]
+    return token == AUTH_TOKEN
+
+def execute_script(script_name):
+    """
+    Centralized function to authenticate and execute Python scripts securely.
+    Captures standard output and standard error for Airflow logs.
+    """
+    if not authenticate_request(request):
+        return jsonify({"status": "error", "message": "Unauthorized access denied."}), 401
+
+    script_path = os.path.join(BASE_DIR, script_name)
+    
+    if not os.path.exists(script_path):
+        return jsonify({"status": "error", "message": f"File not found: {script_name}"}), 404
+
+    try:
+        # Execute the script as a blocking subprocess
+        result = subprocess.run(
+            [VENV_PYTHON, script_path],
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return jsonify({
+            "status": "success",
+            "message": f"{script_name} executed successfully.",
+            "output": result.stdout
+        }), 200
+        
+    except subprocess.CalledProcessError as e:
+        # Capture the failure state exactly as it occurred for Gen'in Kyuumei (Root Cause Analysis)
+        return jsonify({
+            "status": "failed",
+            "error": "Script execution halted.",
+            "partial_output": e.stdout,
+            "stderr": e.stderr
+        }), 500
+
+# --- Webhook Endpoints ---
 
 @app.route('/run-ingestion', methods=['POST'])
 def run_ingestion():
-    auth_header = request.headers.get('Authorization')
-    if auth_header != f"Bearer {SECRET_TOKEN}":
-        return jsonify({"error": "Unauthorized"}), 401
+    """Endpoint for Medallion Initial Load DAG (Executes ADLS and Staging DB ingestion)"""
+    # Note: Replace 'data_ingester.py' with your actual unified ingestion script name if different
+    return execute_script("data_ingester.py")
 
-    combined_output = ""
+@app.route('/run-generator', methods=['POST'])
+def run_generator():
+    """Endpoint for Utility DAG: Generates mock CSV and JSON files"""
+    return execute_script("1_data_generator.py")
 
-    try:
-        # Suteppu 1: Execute ADLS Upload
-        adls_result = subprocess.run(
-            [sys.executable, '/home/huyndn3/subscription_analytics_project/src/3_adls_upload.py'], 
-            capture_output=True, 
-            text=True, 
-            check=True # Raises CalledProcessError if return code is non-zero
-        )
-        combined_output += "=== ADLS Upload Phase ===\n" + adls_result.stdout + "\n"
-
-        # Suteppu 2: Execute Database Upload
-        db_result = subprocess.run(
-            [sys.executable, '/home/huyndn3/subscription_analytics_project/src/4_database_upload.py'], 
-            capture_output=True, 
-            text=True, 
-            check=True
-        )
-        combined_output += "=== Database Upload Phase ===\n" + db_result.stdout
-
-        return jsonify({"status": "success", "output": combined_output}), 200
-
-    except subprocess.CalledProcessError as e:
-        # This catches errors from either script 3 or 4 failing.
-        # e.cmd[1] will identify exactly which script caused the crash.
-        failed_script = e.cmd[1]
-        error_msg = f"Execution halted. Script {failed_script} failed.\nError: {e.stderr}"
-        
-        return jsonify({
-            "status": "failed", 
-            "error": error_msg, 
-            "partial_output": combined_output + e.stdout # Include what succeeded before the crash
-        }), 500
-        
-    except Exception as e:
-        # Catch unexpected Flask/Python errors
-        return jsonify({"status": "failed", "error": str(e)}), 500
+@app.route('/run-sql-execution', methods=['POST'])
+def run_sql_execution():
+    """Endpoint for Utility DAG: Seeds the raw Azure SQL Database"""
+    return execute_script("2_sql_execution.py")
 
 if __name__ == '__main__':
-    # Binding to 0.0.0.0 ensures it is reachable if running inside a Docker container
+    # Listen on all public IPs for the VM on port 8080
     app.run(host='0.0.0.0', port=8080)
