@@ -35,6 +35,7 @@ def execute_script(script_name):
         # Execute the script as a blocking subprocess
         result = subprocess.run(
             [VENV_PYTHON, script_path],
+            cwd=BASE_DIR,
             capture_output=True,
             text=True,
             check=True

@@ -20,8 +20,9 @@ NUM_TICKETS = 2000
 CHUNK_SIZE_JSON = 50000
 SQL_BATCH_SIZE = 1000
 
-OUTPUT_DIR = "../data/mock_data_export"
-SQL_OUTPUT_DIR = "../data/sql_scripts"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, '..', 'data', 'mock_data_export'))
+SQL_OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, '..', 'data', 'sql_scripts'))
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(SQL_OUTPUT_DIR, exist_ok=True)
 
