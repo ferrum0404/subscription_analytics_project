@@ -18,16 +18,26 @@ with DAG(
     dag_id='02_initial_ingestion_and_medallion',
     default_args=default_args,
     start_date=datetime(2023, 1, 1),
-    schedule_interval='@once', # Strictly run once for initial load
+    schedule_interval=None, # Strictly run once for initial load
     catchup=False,
     tags=['production', 'initial_load', 'medallion'],
 ) as dag:
 
     # 1. Trigger Data Ingestion on Azure VM
-    trigger_vm_ingestion = SimpleHttpOperator(
+    trigger_vm_ingestion_adls2 = SimpleHttpOperator(
         task_id='trigger_azure_vm_ingestion',
         http_conn_id='azure_vm_webhook',
-        endpoint='run-ingestion',
+        endpoint='run-ingestion-adls2',
+        method='POST',
+        headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
+        response_check=lambda response: response.json().get("status") == "success",
+        log_response=True
+    )
+
+    trigger_vm_ingestion_db = SimpleHttpOperator(
+        task_id='trigger_azure_vm_ingestion',
+        http_conn_id='azure_vm_webhook',
+        endpoint='run-ingestion-db',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
         response_check=lambda response: response.json().get("status") == "success",
@@ -68,4 +78,4 @@ with DAG(
     )
 
     # Define strict Izon kankei (dependencies)
-    trigger_vm_ingestion >> run_bronze >> run_silver >> run_gold
+    trigger_vm_ingestion_adls2 >> trigger_vm_ingestion_db >> run_bronze >> run_silver >> run_gold

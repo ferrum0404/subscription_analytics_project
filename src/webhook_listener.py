@@ -56,13 +56,6 @@ def execute_script(script_name):
         }), 500
 
 # --- Webhook Endpoints ---
-
-@app.route('/run-ingestion', methods=['POST'])
-def run_ingestion():
-    """Endpoint for Medallion Initial Load DAG (Executes ADLS and Staging DB ingestion)"""
-    # Note: Replace 'data_ingester.py' with your actual unified ingestion script name if different
-    return execute_script("data_ingester.py")
-
 @app.route('/run-generator', methods=['POST'])
 def run_generator():
     """Endpoint for Utility DAG: Generates mock CSV and JSON files"""
@@ -72,6 +65,16 @@ def run_generator():
 def run_sql_execution():
     """Endpoint for Utility DAG: Seeds the raw Azure SQL Database"""
     return execute_script("2_sql_execution.py")
+
+@app.route('/run-ingestion-adls2', methods=['POST'])
+def run_ingestion_adls2():
+    """Endpoint for Medallion Initial Load DAG (Executes ADLS and Staging DB ingestion)"""
+    return execute_script("3_adls_upload.py")
+
+@app.route('/run-ingestion-db', methods=['POST'])
+def run_ingestion_db():
+    """Endpoint for Medallion Initial Load DAG (Executes ADLS and Staging DB ingestion)"""
+    return execute_script("4_database_upload.py")
 
 if __name__ == '__main__':
     # Listen on all public IPs for the VM on port 8080
