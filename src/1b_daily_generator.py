@@ -197,45 +197,46 @@ def export_partitioned_csv_local(df: pd.DataFrame, base_name: str, date_column: 
 def export_local_data_incremental(target_date, users_df, products_df, plans_df, subs_df, payments_df, tickets_df, keys_df, allocs_df):
     print(f"Filtering and Exporting data strictly for target date: {target_date}...")
     
-    # 1. Transactional Data (Toranzakushon)
+    # 1. Transactional Data
     daily_payments = payments_df[pd.to_datetime(payments_df['payment_date']).dt.date == target_date]
     daily_tickets = tickets_df[pd.to_datetime(tickets_df['created_date']).dt.date == target_date]
     
-    # Capture subscriptions that either started or ended/churned on the target date
     daily_subs = subs_df[
         (pd.to_datetime(subs_df['start_date']).dt.date == target_date) | 
         (pd.to_datetime(subs_df['end_date']).dt.date == target_date)
     ]
     
-    # Capture new or removed license assignments
     daily_allocs = allocs_df[
         (pd.to_datetime(allocs_df['activation_date']).dt.date == target_date) |
         (pd.to_datetime(allocs_df['deactivation_date']).dt.date == target_date)
     ]
 
-    # 2. Dimensional Data (Masuta-data)
+    # 2. Dimensional Data
     daily_users = users_df[pd.to_datetime(users_df['signup_date']).dt.date == target_date]
     
-    # 3. Execution
+    # NEW: Filter license keys strictly for subscriptions that started on the target date
+    daily_keys = keys_df[keys_df['subscription_id'].isin(
+        subs_df[pd.to_datetime(subs_df['start_date']).dt.date == target_date]['subscription_id']
+    )]
+
     print(f"  -> Found {len(daily_users)} new users.")
     print(f"  -> Found {len(daily_payments)} daily payments.")
     print(f"  -> Found {len(daily_subs)} subscription state changes.")
     print(f"  -> Found {len(daily_tickets)} new support tickets.")
+    print(f"  -> Found {len(daily_keys)} new license keys.")
     
-    # Export full reference data (Products, Plans, Keys) to let Databricks MERGE handle it
-    generate_batched_sql_inserts(products_df, "products", f"{SQL_OUTPUT_DIR}/products_insert.sql")
-    generate_batched_sql_inserts(plans_df, "subscription_plans", f"{SQL_OUTPUT_DIR}/plans_insert.sql")
-    generate_batched_sql_inserts(keys_df, "license_keys", f"{SQL_OUTPUT_DIR}/license_keys_insert.sql")
-    
-    # Export incremental SQL data
+    # 3. Export incremental SQL data (Skipping static Products and Plans entirely)
+    if not daily_keys.empty:
+        generate_batched_sql_inserts(daily_keys, "license_keys", f"{SQL_OUTPUT_DIR}/license_keys_insert.sql")
+
     if not daily_allocs.empty:
         generate_batched_sql_inserts(daily_allocs, "license_allocations", f"{SQL_OUTPUT_DIR}/license_allocations_insert.sql")
 
-    # Standard CSVs
+    # 4. Standard CSVs
     if not daily_users.empty: daily_users.to_csv(f"{OUTPUT_DIR}/users_{target_date}.csv", index=False)
     if not daily_tickets.empty: daily_tickets.to_csv(f"{OUTPUT_DIR}/support_tickets_{target_date}.csv", index=False)
 
-    # Partitioned CSVs
+    # 5. Partitioned CSVs
     export_partitioned_csv_local(daily_subs, "subscriptions", "start_date", target_date)
     export_partitioned_csv_local(daily_payments, "payments", "payment_date", target_date)
 
