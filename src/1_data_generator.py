@@ -233,6 +233,8 @@ def export_local_data(users_df, products_df, plans_df, subs_df, payments_df, tic
     print("Exporting Standard CSV files...")
     users_df.to_csv(f"{OUTPUT_DIR}/users.csv", index=False)
     tickets_df.to_csv(f"{OUTPUT_DIR}/support_tickets.csv", index=False)
+    keys_df.to_csv(f"{OUTPUT_DIR}/license_keys.csv", index=False)
+    allocs_df.to_csv(f"{OUTPUT_DIR}/license_allocations.csv", index=False)
 
     # 3. Partitioned CSV Exports
     export_partitioned_csv_local(subs_df, "subscriptions", "start_date")
