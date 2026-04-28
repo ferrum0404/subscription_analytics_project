@@ -10,10 +10,10 @@ load_dotenv()
 SQL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'daily_sql_scripts'))
 
 # Source Database Connection (Operational DB)
-DB_SERVER = os.getenv("AZURE_SQL_SERVER")
-DB_NAME = os.getenv("SOURCE_DB_NAME") # e.g., MockProject_db
-DB_USER = os.getenv("AZURE_SQL_USER")
-DB_PASS = os.getenv("AZURE_SQL_PASSWORD")
+DB_SERVER = os.getenv("SQL_SERVER")
+DB_NAME = os.getenv("SQL_DATABASE") # e.g., MockProject_db
+DB_USER = os.getenv("SQL_USER")
+DB_PASS = os.getenv("SQL_PASSWORD")
 
 def execute_sql_file(cursor, file_path):
     """Reads and executes a single SQL file containing batched INSERT statements."""
