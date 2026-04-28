@@ -28,7 +28,7 @@ with DAG(
         endpoint='run-daily-generation',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026", "Content-Type": "application/json"},
-        data=json.dumps({"target_date": "{{ ds }}"}), 
+        data=json.dumps({"target_date": "{{ dag_run.conf.get('target_date', ds) }}"}), 
         response_check=lambda response: response.json().get("status") == "success",
         log_response=True
     )
@@ -40,7 +40,7 @@ with DAG(
         endpoint='run-daily-sql-execution',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026", "Content-Type": "application/json"},
-        data=json.dumps({"target_date": "{{ ds }}"}), 
+        data=json.dumps({"target_date": "{{ dag_run.conf.get('target_date', ds) }}"}), 
         response_check=lambda response: response.json().get("status") == "success",
         log_response=True
     )
@@ -49,7 +49,7 @@ with DAG(
     trigger_pipeline_dag = TriggerDagRunOperator(
         task_id='trigger_ingestion_and_medallion',
         trigger_dag_id='02_daily_ingestion_and_medallion',
-        conf={"target_date": "{{ ds }}"}, 
+        conf={"target_date": "{{ dag_run.conf.get('target_date', ds) }}"}, 
         wait_for_completion=False 
     )
 
