@@ -18,10 +18,10 @@ def authenticate_request(req):
     token = auth_header.split(" ")[1]
     return token == AUTH_TOKEN
 
-def execute_script(script_name):
+def execute_script(script_name, script_args=None):
     """
     Centralized function to authenticate and execute Python scripts securely.
-    Captures standard output and standard error for Airflow logs.
+    Now supports passing dynamic command-line arguments (script_args).
     """
     if not authenticate_request(request):
         return jsonify({"status": "error", "message": "Unauthorized access denied."}), 401
@@ -31,15 +31,20 @@ def execute_script(script_name):
     if not os.path.exists(script_path):
         return jsonify({"status": "error", "message": f"File not found: {script_name}"}), 404
 
+    # Build the command array. Example: ['/path/to/python', '/path/to/script.py', '--date', '2024-04-20']
+    command = [VENV_PYTHON, script_path]
+    if script_args:
+        command.extend(script_args)
+
     try:
-        # Execute the script as a blocking subprocess
+        # Execute the script
         result = subprocess.run(
-            [VENV_PYTHON, script_path],
-            cwd=BASE_DIR,
+            command,
             capture_output=True,
             text=True,
             check=True
         )
+        
         return jsonify({
             "status": "success",
             "message": f"{script_name} executed successfully.",
@@ -55,7 +60,9 @@ def execute_script(script_name):
             "stderr": e.stderr
         }), 500
 
-# --- Webhook Endpoints ---
+# ==========================================
+# PHASE 1: INITIAL LOAD ENDPOINTS
+# ==========================================
 @app.route('/run-generator', methods=['POST'])
 def run_generator():
     """Endpoint for Utility DAG: Generates mock CSV and JSON files"""
@@ -68,14 +75,51 @@ def run_sql_execution():
 
 @app.route('/run-ingestion-adls2', methods=['POST'])
 def run_ingestion_adls2():
-    """Endpoint for Medallion Initial Load DAG (Executes ADLS and Staging DB ingestion)"""
+    """Endpoint for Medallion Initial Load DAG (Executes ADLS ingestion)"""
     return execute_script("3_adls_upload.py")
 
 @app.route('/run-ingestion-db', methods=['POST'])
 def run_ingestion_db():
-    """Endpoint for Medallion Initial Load DAG (Executes ADLS and Staging DB ingestion)"""
+    """Endpoint for Medallion Initial Load DAG (Executes Staging DB ingestion)"""
     return execute_script("4_database_upload.py")
 
+
+# ==========================================
+# PHASE 2: DAILY INCREMENTAL ENDPOINTS
+# ==========================================
+@app.route('/run-daily-generation', methods=['POST'])
+def run_daily_generation():
+    """Endpoint for DAG 01: Generates daily incremental data based on target_date"""
+    data = request.get_json() or {}
+    target_date = data.get("target_date")
+    
+    if not target_date:
+        return jsonify({"status": "error", "message": "Missing 'target_date' in JSON payload"}), 400
+        
+    return execute_script("1b_daily_generator.py", script_args=["--date", target_date])
+
+@app.route('/run-daily-sql-execution', methods=['POST'])
+def run_daily_sql_execution():
+    """Endpoint for DAG 01: Executes daily SQL inserts into the Source Database"""
+    data = request.get_json() or {}
+    target_date = data.get("target_date")
+    
+    if not target_date:
+        return jsonify({"status": "error", "message": "Missing 'target_date' in JSON payload"}), 400
+        
+    return execute_script("2b_daily_sql_execution.py", script_args=["--date", target_date])
+
+@app.route('/run-daily-upload', methods=['POST'])
+def run_daily_upload():
+    """Endpoint for DAG 02: Ingests daily data to ADLS2 and Staging DB"""
+    data = request.get_json() or {}
+    target_date = data.get("target_date")
+    
+    if not target_date:
+        return jsonify({"status": "error", "message": "Missing 'target_date' in JSON payload"}), 400
+        
+    return execute_script("3b_daily_ingester.py", script_args=["--date", target_date])
+
 if __name__ == '__main__':
-    # Listen on all public IPs for the VM on port 8080
-    app.run(host='0.0.0.0', port=8080)
+    # Run Flask securely on port 5000
+    app.run(host='0.0.0.0', port=5000)

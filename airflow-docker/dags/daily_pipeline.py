@@ -25,7 +25,7 @@ with DAG(
     trigger_vm_ingestion = SimpleHttpOperator(
         task_id='trigger_azure_vm_daily_upload',
         http_conn_id='azure_vm_webhook',
-        endpoint='run-daily-upload', # We will need a specific Flask endpoint for uploading
+        endpoint='run-daily-upload',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026", "Content-Type": "application/json"},
         data=json.dumps({"target_date": "{{ dag_run.conf['target_date'] }}"}),
@@ -39,7 +39,7 @@ with DAG(
         databricks_conn_id='databricks_default',
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
-            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/daily_load/01a_Ingest_Bronze_Daily',
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/01a_Ingest_Bronze_Daily',
             'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
         },
     )
@@ -50,7 +50,7 @@ with DAG(
         databricks_conn_id='databricks_default',
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
-            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/daily_load/02a_Transform_Silver_Daily',
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/02a_Transform_Silver_Daily',
             'base_parameters': {'run_type': 'daily_incremental'}
         },
     )
@@ -61,7 +61,7 @@ with DAG(
         databricks_conn_id='databricks_default',
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
-            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/daily_load/03a_Aggregate_Gold_Daily',
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/03a_Aggregate_Gold_Daily',
             'base_parameters': {'run_type': 'daily_incremental'}
         },
     )
