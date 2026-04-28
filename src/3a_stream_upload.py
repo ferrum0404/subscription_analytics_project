@@ -3,7 +3,6 @@ import time
 from dotenv import load_dotenv
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
-from azure.identity import ClientSecretCredential
 from azure.storage.filedatalake import DataLakeServiceClient
 
 # --- Configuration & Authentication ---
@@ -14,22 +13,20 @@ STREAM_LANDING_DIR = "/home/huyndn3/subscription_analytics_project/data/streamin
 os.makedirs(STREAM_LANDING_DIR, exist_ok=True)
 
 # Azure Data Lake configuration
-STORAGE_ACCOUNT = "stsaasdatalake"
+ADLS_CONNECTION_STRING = os.getenv("ADLS_CONNECTION_STRING")
 CONTAINER_NAME = "staging"
 CLOUD_STREAMING_PATH = "streaming/usage_events"
 
-# Authenticate using Service Principal from .env
-credential = ClientSecretCredential(
-    tenant_id=os.getenv("ENTRA_TENANT_ID"),
-    client_id=os.getenv("ENTRA_CLIENT_ID"),
-    client_secret=os.getenv("ENTRA_CLIENT_SECRET")
-)
+if not ADLS_CONNECTION_STRING:
+    raise ValueError("Critical Error: ADLS_CONNECTION_STRING is missing from .env")
 
-service_client = DataLakeServiceClient(
-    account_url=f"https://{STORAGE_ACCOUNT}.dfs.core.windows.net", 
-    credential=credential
-)
-file_system_client = service_client.get_file_system_client(file_system=CONTAINER_NAME)
+# Authenticate using the Connection String (Matches 3_adls_upload.py)
+try:
+    service_client = DataLakeServiceClient.from_connection_string(ADLS_CONNECTION_STRING)
+    file_system_client = service_client.get_file_system_client(file_system=CONTAINER_NAME)
+    print("ADLS2 Client connected successfully using Connection String.")
+except Exception as e:
+    raise ConnectionError(f"ADLS2 connection failed: {e}")
 
 def wait_for_file_to_finish_writing(file_path):
     """Ensures the OS has finished writing to the file before we attempt to upload it."""
@@ -74,9 +71,9 @@ class StreamingEventHandler(FileSystemEventHandler):
             upload_to_adls(event.src_path)
 
 def run_watchdog():
-    print("Hajimemashou! Starting ADLS2 Watchdog Daemon...")
+    print("\nStarting ADLS2 Watchdog Daemon...")
     print(f"Monitoring: {STREAM_LANDING_DIR}")
-    print(f"Target: abfss://{CONTAINER_NAME}@{STORAGE_ACCOUNT}.dfs.core.windows.net/{CLOUD_STREAMING_PATH}")
+    print(f"Target: staging container -> {CLOUD_STREAMING_PATH}")
     print("Press Ctrl+C to stop.\n")
 
     event_handler = StreamingEventHandler()

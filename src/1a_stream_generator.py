@@ -2,7 +2,6 @@ import os
 import json
 import time
 import random
-import uuid
 from datetime import datetime, timezone
 
 # --- Configuration ---
@@ -10,25 +9,25 @@ from datetime import datetime, timezone
 STREAM_LANDING_DIR = "/home/huyndn3/subscription_analytics_project/data/streaming_landing"
 os.makedirs(STREAM_LANDING_DIR, exist_ok=True)
 
-# Simulation Parameters
-EVENT_TYPES = ["Login", "content_view", "feature_used", "logout", "error"]
-EVENT_WEIGHTS = [0.15, 0.50, 0.30, 0.04, 0.01] # Most events are content views and feature usage
-DEVICE_TYPES = ["Desktop", "Mobile", "Tablet"]
-MAX_USERS = 5000 # Adjust this to match the approximate number of users generated in Phase 1
+# Simulation Parameters (Strictly matching 1_data_generator.py)
+EVENT_TYPES = ["Login", "content_view", "feature_used", "session_end"]
+EVENT_WEIGHTS = [0.15, 0.60, 0.20, 0.05] 
+PRODUCT_IDS = [1, 2, 3] # Representing StreamMax, LearnPro, CloudSync
+MAX_USERS = 5000 
 
 def generate_telemetry_event():
-    """Generates a single randomized JSON event representing a user action."""
+    """Generates a single randomized JSON event matching the original schema."""
     return {
-        "event_id": str(uuid.uuid4()),
+        # Using a large random integer to prevent ID collisions with the initial batch load
+        "event_id": random.randint(10000000, 99999999),
         "user_id": random.randint(1, MAX_USERS),
+        "product_id": random.choice(PRODUCT_IDS),
         "event_type": random.choices(EVENT_TYPES, weights=EVENT_WEIGHTS, k=1)[0],
-        "device_type": random.choice(DEVICE_TYPES),
-        "event_time": datetime.now(timezone.utc).isoformat(),
-        "session_id": str(uuid.uuid4())[:8] # Simplified session tracking
+        "event_time": datetime.now(timezone.utc).isoformat()
     }
 
 def run_streaming_daemon():
-    print(f"Hajimemashou! Starting Real-Time Telemetry Daemon...")
+    print(f"Hajimemashou! Starting Real-Time Telemetry Daemon (Original Schema)...")
     print(f"Landing Zone: {STREAM_LANDING_DIR}")
     print("Press Ctrl+C to stop the daemon.\n")
     

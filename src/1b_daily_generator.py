@@ -1,7 +1,7 @@
 import pyodbc
 from dotenv import load_dotenv
 import argparse
-import pandas as pd
+import pandas as pd # pyright: ignore[reportMissingModuleSource] #ignore
 import numpy as np
 import random
 import os
