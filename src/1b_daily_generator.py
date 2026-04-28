@@ -1,3 +1,5 @@
+import pyodbc
+from dotenv import load_dotenv
 import argparse
 import pandas as pd
 import numpy as np
@@ -194,53 +196,137 @@ def export_partitioned_csv_local(df: pd.DataFrame, base_name: str, date_column: 
 # ==========================================
 # 3. INCREMENTAL FILTERING & EXPORT
 # ==========================================
+def get_max_ids_from_db():
+    """Connects to the Source DB to get the true highest IDs."""
+    load_dotenv()
+    conn_str = f"DRIVER={{ODBC Driver 18 for SQL Server}};SERVER={os.getenv('SQL_SERVER')};DATABASE={os.getenv('SQL_DATABASE')};UID={os.getenv('SQL_USER')};PWD={os.getenv('SQL_PASSWORD')};Encrypt=yes;TrustServerCertificate=no;Timeout=30;"
+    
+    max_ids = {
+        'users': 0, 'subscriptions': 0, 'payments': 0,
+        'support_tickets': 0, 'license_keys': 0, 'license_allocations': 0
+    }
+    
+    print("Connecting to Source Database to fetch Dynamic IDs...")
+    try:
+        conn = pyodbc.connect(conn_str)
+        cursor = conn.cursor()
+        queries = {
+            'users': "SELECT ISNULL(MAX(user_id), 0) FROM users",
+            'subscriptions': "SELECT ISNULL(MAX(subscription_id), 0) FROM subscriptions",
+            'payments': "SELECT ISNULL(MAX(payment_id), 0) FROM payments",
+            'support_tickets': "SELECT ISNULL(MAX(ticket_id), 0) FROM support_tickets",
+            'license_keys': "SELECT ISNULL(MAX(license_id), 0) FROM license_keys",
+            'license_allocations': "SELECT ISNULL(MAX(allocation_id), 0) FROM license_allocations"
+        }
+        for key, query in queries.items():
+            cursor.execute(query)
+            max_ids[key] = cursor.fetchone()[0]
+        conn.close()
+        print(f"  -> Dynamic IDs retrieved: {max_ids}")
+        return max_ids
+    except Exception as e:
+        print(f"Warning: Could not connect to DB for MAX IDs. Defaulting to safe offsets. Error: {e}")
+        return {k: 500000 for k in max_ids}
+
+def assign_dynamic_ids(df, id_column, max_db_id):
+    """Assigns sequential IDs to new records starting from the DB's max ID."""
+    if df.empty:
+        return df, {}
+    df = df.copy()
+    mapping = {}
+    current_id = max_db_id + 1
+    for old_id in sorted(df[id_column].unique()):
+        mapping[old_id] = current_id
+        current_id += 1
+    df[id_column] = df[id_column].map(mapping).fillna(df[id_column]).astype(int)
+    return df, mapping
+
+def apply_mapping(df, column, mapping):
+    """Applies a foreign key mapping to preserve relational integrity."""
+    if not df.empty and column in df.columns:
+        df = df.copy()
+        df[column] = df[column].map(mapping).fillna(df[column]).astype(int)
+    return df
+
 def export_local_data_incremental(target_date, users_df, products_df, plans_df, subs_df, payments_df, tickets_df, keys_df, allocs_df):
     print(f"Filtering and Exporting data strictly for target date: {target_date}...")
     
-    # 1. Transactional Data
-    daily_payments = payments_df[pd.to_datetime(payments_df['payment_date']).dt.date == target_date]
-    daily_tickets = tickets_df[pd.to_datetime(tickets_df['created_date']).dt.date == target_date]
+    # 1. Base Filtering
+    daily_users = users_df[pd.to_datetime(users_df['signup_date']).dt.date == target_date].copy()
+    daily_payments = payments_df[pd.to_datetime(payments_df['payment_date']).dt.date == target_date].copy()
+    daily_tickets = tickets_df[pd.to_datetime(tickets_df['created_date']).dt.date == target_date].copy()
     
     daily_subs = subs_df[
         (pd.to_datetime(subs_df['start_date']).dt.date == target_date) | 
         (pd.to_datetime(subs_df['end_date']).dt.date == target_date)
-    ]
+    ].copy()
+    
+    daily_keys = keys_df[keys_df['subscription_id'].isin(
+        subs_df[pd.to_datetime(subs_df['start_date']).dt.date == target_date]['subscription_id']
+    )].copy()
     
     daily_allocs = allocs_df[
         (pd.to_datetime(allocs_df['activation_date']).dt.date == target_date) |
         (pd.to_datetime(allocs_df['deactivation_date']).dt.date == target_date)
-    ]
+    ].copy()
 
-    # 2. Dimensional Data
-    daily_users = users_df[pd.to_datetime(users_df['signup_date']).dt.date == target_date]
-    
-    # NEW: Filter license keys strictly for subscriptions that started on the target date
-    daily_keys = keys_df[keys_df['subscription_id'].isin(
-        subs_df[pd.to_datetime(subs_df['start_date']).dt.date == target_date]['subscription_id']
-    )]
+    # 2. DYNAMIC ID MAPPING
+    max_ids = get_max_ids_from_db()
 
-    print(f"  -> Found {len(daily_users)} new users.")
-    print(f"  -> Found {len(daily_payments)} daily payments.")
-    print(f"  -> Found {len(daily_subs)} subscription state changes.")
-    print(f"  -> Found {len(daily_tickets)} new support tickets.")
-    print(f"  -> Found {len(daily_keys)} new license keys.")
-    
-    # 3. Export incremental SQL data (Skipping static Products and Plans entirely)
-    if not daily_keys.empty:
-        generate_batched_sql_inserts(daily_keys, "license_keys", f"{SQL_OUTPUT_DIR}/license_keys_insert.sql")
+    # Remap Users
+    daily_users, user_map = assign_dynamic_ids(daily_users, 'user_id', max_ids['users'])
 
+    # Remap Subs (Careful to only assign new IDs to TODAY'S signups, not updates)
+    if not daily_subs.empty:
+        new_subs_mask = pd.to_datetime(daily_subs['start_date']).dt.date == target_date
+        new_subs = daily_subs[new_subs_mask].copy()
+        update_subs = daily_subs[~new_subs_mask].copy()
+        
+        new_subs, sub_map = assign_dynamic_ids(new_subs, 'subscription_id', max_ids['subscriptions'])
+        daily_subs = pd.concat([new_subs, update_subs]) if not update_subs.empty else new_subs
+        daily_subs = apply_mapping(daily_subs, 'user_id', user_map)
+    else:
+        sub_map = {}
+
+    # Remap Payments, Tickets, Keys with cascaded Foreign Keys
+    daily_payments, _ = assign_dynamic_ids(daily_payments, 'payment_id', max_ids['payments'])
+    daily_payments = apply_mapping(daily_payments, 'user_id', user_map)
+    daily_payments = apply_mapping(daily_payments, 'subscription_id', sub_map)
+
+    daily_tickets, _ = assign_dynamic_ids(daily_tickets, 'ticket_id', max_ids['support_tickets'])
+    daily_tickets = apply_mapping(daily_tickets, 'user_id', user_map)
+
+    daily_keys, key_map = assign_dynamic_ids(daily_keys, 'license_id', max_ids['license_keys'])
+    daily_keys = apply_mapping(daily_keys, 'subscription_id', sub_map)
+
+    # Remap Allocations (Separate New vs Updates)
     if not daily_allocs.empty:
-        generate_batched_sql_inserts(daily_allocs, "license_allocations", f"{SQL_OUTPUT_DIR}/license_allocations_insert.sql")
+        new_allocs_mask = pd.to_datetime(daily_allocs['activation_date']).dt.date == target_date
+        new_allocs = daily_allocs[new_allocs_mask].copy()
+        update_allocs = daily_allocs[~new_allocs_mask].copy()
+        
+        new_allocs, _ = assign_dynamic_ids(new_allocs, 'allocation_id', max_ids['license_allocations'])
+        daily_allocs = pd.concat([new_allocs, update_allocs]) if not update_allocs.empty else new_allocs
+        daily_allocs = apply_mapping(daily_allocs, 'license_id', key_map)
+        daily_allocs = apply_mapping(daily_allocs, 'user_id', user_map)
 
-    # 4. Standard CSVs
+    # 3. Execution Logs
+    print(f"  -> Processed {len(daily_users)} new users.")
+    print(f"  -> Processed {len(daily_payments)} daily payments.")
+    print(f"  -> Processed {len(daily_subs)} subscription events.")
+    print(f"  -> Processed {len(daily_tickets)} new support tickets.")
+    print(f"  -> Processed {len(daily_keys)} new license keys.")
+    print(f"  -> Processed {len(daily_allocs)} allocation events.")
+
+    # 4. Export (SQL & CSVs)
+    if not daily_keys.empty: generate_batched_sql_inserts(daily_keys, "license_keys", f"{SQL_OUTPUT_DIR}/license_keys_insert.sql")
+    if not daily_allocs.empty: generate_batched_sql_inserts(daily_allocs, "license_allocations", f"{SQL_OUTPUT_DIR}/license_allocations_insert.sql")
     if not daily_users.empty: daily_users.to_csv(f"{OUTPUT_DIR}/users_{target_date}.csv", index=False)
     if not daily_tickets.empty: daily_tickets.to_csv(f"{OUTPUT_DIR}/support_tickets_{target_date}.csv", index=False)
-
-    # 5. Partitioned CSVs
     export_partitioned_csv_local(daily_subs, "subscriptions", "start_date", target_date)
     export_partitioned_csv_local(daily_payments, "payments", "payment_date", target_date)
 
-    print("\nIncremental batch generation complete. Files staged locally.")
+    print("\nState-aware batch generation complete. Files staged locally.")
 
 # ==========================================
 # MAIN PIPELINE
