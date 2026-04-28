@@ -281,12 +281,6 @@ It's important to distinguish between the phase where data is generated locally 
 * **Schema Evolution Handled:** Encountered and successfully resolved a Delta Lake schema mismatch safeguard when adding the `total_lifetime_subscriptions` column, utilizing the `.option("overwriteSchema", "true")` mechanism.
 * **Physical File Tuning:** Applied Databricks-native `OPTIMIZE` and `ZORDER` commands to your heavy fact tables (`fact_daily_usage`) and dimension tables to physically colocate data on disk for faster downstream BI and ML queries.
 
-## Set up Airflow for data pipeline automation
-* Idea: Airflow will be installed on the local machine to increase access speed. Code related to data generation and upload will be executed on the VM, while code related to medallion and machine learning will be executed on Databricks.
-* The connection between the local airflow and the VM was successful by opening a flask server that receives signals from the local machine via HTTPS. When the DAG sends a POST signal to the flask server on the VM, two programs uploading data to ADLS2 and the Azure staging database will be executed.
-* The connection between the local airflow and Databricks was successful by integrating Databricks' personal access token into Airflow.
-Note: The pipeline will start from the moment data is uploaded to ADLS2 and the staging database. The two steps of generating data and inserting it into MockProject_db will be performed manually for the purpose of simulating two data sources.
-
 ## Medallion Initial Load DAG
 ### Orchestration & Pipeline Design
 * **Drafted Initial Load DAG:** Engineered the `medallion_initial_load` Airflow DAG specifically tailored for your staging and lakehouse environments.
@@ -296,3 +290,22 @@ Note: The pipeline will start from the moment data is uploaded to ADLS2 and the 
 * **Determined Infrastructure Cause:** Traced the timeout directly to the Azure SQL Database Serverless "auto-pause" feature, which requires a longer wake-up window (cold start) than the default ODBC driver allows.
 * **Engineered Retry Logic:** Replaced static connection calls in `4_database_upload.py` with the modular `establish_resilient_connection()` function, implementing a 30-second delay loop to patiently wait for sleeping databases.
 * **Resolved Connection Bottlenecks:** Refactored the script to handle `SOURCE_DB` and `TARGET_DB` connections independently, preventing the pipeline from failing if one database wakes up slower than the other.
+
+## Set up Airflow for data pipeline automation
+* Idea: Airflow will be installed on the local machine to increase access speed. Code related to data generation and upload will be executed on the VM, while code related to medallion and machine learning will be executed on Databricks.
+* The connection between the local airflow and the VM was successful by opening a flask server that receives signals from the local machine via HTTPS. When the DAG sends a POST signal to the flask server on the VM, two programs uploading data to ADLS2 and the Azure staging database will be executed.
+* The connection between the local airflow and Databricks was successful by integrating Databricks' personal access token into Airflow.
+
+### Initial Load
+This will include 2 DAGs:
+    1. 01_initial_data_generation: The initial task will be to trigger the data generation program in the VM. Then, it will run the program to push SQL scripts to the source database (MockProject_db).
+    2. 02_initial_ingestion and medallion: The initial task will be to trigger the ingestion program to the staging storage in ADLS2 and the staging database. Then, it will run the Bronze, Silver, and Gold notebooks.
+
+### Incremental Load
+* The idea: it will consist of two parts - batching and streaming. Batching data will be generated daily, then sent to ADLS2 and staging databases, and then uploaded to medallion notebooks for processing. Streaming data will be generated in real-time by one program, then collected by another program and uploaded to ADLS2. There will be a Python file on Databricks applying AutoLoader to ingest into the bronze layer. From there, it will be processed along with the batching data at the end of the day.
+* This will include 2 DAGs and 3 Python files:
+    1. 1a_stream_generator.py: Responsible for generating real-time usage data and outputting it to a .jsonl file.
+    2. 3a_stream_upload.py: Responsible for "receiving" the data generated in 1a and sending it to ADLS2.
+    3. 01b_Stream_Ingest_Usage.ipynb: A notebook running continuously on Azure Databricks to retrieve usage files just sent to ADLS2 and ingest them into the Bronze Layer.
+    4. 01_daily_data_generation: A DAG whose initial task is to trigger the data generation program for a specific date (target_date by default is the current date). It then runs the program to execute .sql scripts on the source database.
+    5. 02_daily_ingestion_and_medallion: A DAG responsible for ingesting data from the source database into the staging database, from local to ADLS2. Then, from these staging sources, it ingests data into Bronze, Silver, and Gold tiers.
