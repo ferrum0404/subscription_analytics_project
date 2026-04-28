@@ -121,5 +121,5 @@ def run_daily_upload():
     return execute_script("3b_daily_ingester.py", script_args=["--date", target_date])
 
 if __name__ == '__main__':
-    # Run Flask securely on port 5000
+    # Run Flask securely on port 8080
     app.run(host='0.0.0.0', port=8080)
