@@ -118,7 +118,7 @@ def run_daily_upload():
     if not target_date:
         return jsonify({"status": "error", "message": "Missing 'target_date' in JSON payload"}), 400
         
-    return execute_script("3b_daily_ingester.py", script_args=["--date", target_date])
+    return execute_script("3b_daily_upload.py", script_args=["--date", target_date])
 
 if __name__ == '__main__':
     # Run Flask securely on port 8080
