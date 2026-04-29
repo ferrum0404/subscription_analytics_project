@@ -119,6 +119,8 @@ else:
 
 # COMMAND ----------
 
+from pyspark.sql.functions import year, month
+
 print("--- Phase 3: Aggregated Metrics (Zenken-ikou) ---")
 
 df_subs = spark.read.format("delta").load(f"{silver_base}/subscriptions")
@@ -128,7 +130,8 @@ df_plans = spark.read.format("delta").load(f"{silver_base}/subscription_plans")
 target_year = int(target_date.split("-")[0])
 target_month = int(target_date.split("-")[1])
 
-# 1. MRR Summary (Calculated for the specific target date)
+# 1. MRR & CHURN SUMMARY
+# A) Calculate MRR from currently active subscriptions
 df_active_subs = df_subs.filter(col("status") == "active")
 df_mrr = df_active_subs.join(df_plans, "plan_id") \
     .withColumn("mrr_contribution", 
@@ -137,30 +140,30 @@ df_mrr = df_active_subs.join(df_plans, "plan_id") \
     .agg(
         sum("mrr_contribution").alias("total_mrr"),
         count("subscription_id").alias("active_subscriptions")
-    ) \
+    )
+
+# B) Calculate Churned Subscriptions exactly for the target month
+df_churned = df_subs.filter((col("status") == "cancelled") & 
+                            (year("end_date") == target_year) & 
+                            (month("end_date") == target_month)) \
+    .agg(count("subscription_id").alias("churned_subscriptions"))
+
+# C) Combine metrics, calculate Churn Rate %, and assign original temporal columns
+df_mrr_summary = df_mrr.crossJoin(df_churned) \
     .withColumn("total_mrr", round(col("total_mrr"), 2)) \
-    .withColumn("report_year", lit(target_year)) \
-    .withColumn("report_month", lit(target_month)) \
+    .withColumn("churn_rate_percentage", 
+                when((col("active_subscriptions") + col("churned_subscriptions")) > 0, 
+                     round((col("churned_subscriptions") / (col("active_subscriptions") + col("churned_subscriptions"))) * 100, 2))
+                .otherwise(0.0)) \
+    .withColumn("year", lit(target_year)) \
+    .withColumn("month", lit(target_month)) \
     .withColumn("gold_processing_time", current_timestamp())
 
-# Upsert instead of overwrite, so we build a historical trend of MRR for PowerBI!
-execute_gold_upsert(df_mrr, f"{gold_base}/fact_mrr_summary", ["report_year", "report_month"], ["report_year"])
+# Upsert using the original column names matching your physical Delta table
+execute_gold_upsert(df_mrr_summary, f"{gold_base}/fact_mrr_summary", ["year", "month"], ["year"])
 print("  -> Upserted fact_mrr_summary")
 
-# 2. License Utilization
-df_allocations = spark.read.format("delta").load(f"{silver_base}/license_allocations")
-df_keys = spark.read.format("delta").load(f"{silver_base}/license_keys")
-
-df_active_allocs = df_allocations.filter(col("status") == "active") \
-    .groupBy("license_id").agg(count("allocation_id").alias("allocated_seats"))
-
-df_utilization = df_keys.join(df_active_allocs, "license_id", "left") \
-    .fillna({"allocated_seats": 0}) \
-    .withColumn("utilization_percentage", round((col("allocated_seats") / col("max_seats")) * 100, 2)) \
-    .withColumn("gold_processing_time", current_timestamp())
-
-df_utilization.write.format("delta").mode("overwrite").option("overwriteSchema", "true").save(f"{gold_base}/fact_license_utilization")
-print("  -> Overwrote fact_license_utilization")
+# ... [Keep your License Utilization logic exactly as it was below this] ...
 
 # COMMAND ----------
 
