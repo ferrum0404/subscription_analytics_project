@@ -36,7 +36,7 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram_v6.svg)
+![ArchDiagram](ArchDiagram_v7.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
@@ -350,3 +350,18 @@ This will include 2 DAGs:
     * Restructured the Airflow DAG to execute the Bronze Batch and Bronze Streaming notebooks in parallel.
     * Established a strict Medallion dependency barrier, ensuring the Silver task only triggers upon total Bronze success.
     * Fixed a critical idempotency flaw by explicitly passing `{{ dag_run.conf['target_date'] }}` into the Databricks `base_parameters`, ensuring the notebooks strictly process Airflow's logical execution date rather than the system's `date.today()`.
+
+## Sentiment Analysis Implementation
+### 1. Architectural Design Decisions
+* **SynapseML Integration:** We discarded the idea of using standard Python `requests` loops in favor of SynapseML, enabling optimized, distributed batch inference against the Azure AI Language REST API.
+* **Pipeline Placement:** We established that sentiment analysis is an inference task (not model training) and integrated it directly into your daily incremental pipeline to ensure data freshness for the PowerBI dashboard.
+* **Data Modeling:** We deliberately chose to link `fact_ticket_sentiment` exclusively to `dim_users`, avoiding a mathematically invalid many-to-many bridge through `dim_products`.
+
+### 2. Pipeline Construction
+* **Airflow Orchestration:** We updated both `daily_pipeline.py` and `initial_load.py` to execute the new sentiment analysis notebooks in a parallel execution path alongside your standard Gold layer aggregations.
+* **Mock Data Generation:** We wrote and integrated the `generate_daily_tickets` function into `1b_daily_generator.py`, ensuring the script updates the local state machine and produces net-new tickets for the incremental pipeline.
+* **Databricks Engineering:** We authored two production-ready notebooks (`04_Sentiment_Analysis_Tickets_Initial` and `04_Sentiment_Analysis_Tickets`).
+
+### 3. Debugging & Infrastructure Troubleshooting
+* **Spark/Scala Architecture Downgrade:** We diagnosed a critical version incompatibility between Spark 4.0 (Scala 2.13) and SynapseML (Scala 2.12), successfully migrating your cluster down to a stable Long Term Support version (DBR 14.3 LTS).
+* **Advanced Error Handling:** We fixed silent `NULL` failures by mapping the exact `v3.1/sentiment` REST path and implementing defense-in-depth PySpark logic to trap both network-level HTTP errors and Azure document-level API errors.
