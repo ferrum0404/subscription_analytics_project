@@ -1,6 +1,7 @@
 # Generated Data
 *.csv
 *.json
+*.jsonl
 *.sql
 *.jsonld
 
