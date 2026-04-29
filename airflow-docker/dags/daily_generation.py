@@ -54,4 +54,4 @@ with DAG(
     )
 
     # Updated Izon kankei (Dependencies)
-    trigger_vm_generation >> trigger_vm_sql_execution #>> trigger_pipeline_dag
+    trigger_vm_generation >> trigger_vm_sql_execution >> trigger_pipeline_dag
