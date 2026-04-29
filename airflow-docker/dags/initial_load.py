@@ -48,7 +48,7 @@ with DAG(
     run_bronze = DatabricksSubmitRunOperator(
         task_id='ingest_bronze_layer',
         databricks_conn_id='databricks_default',
-        existing_cluster_id='0423-091517-fba0ezs4',
+        existing_cluster_id='0429-084440-g8hctqqs',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/initial_load/01_Ingest_Bronze',
             'base_parameters': {'run_type': 'initial_load'}
@@ -59,7 +59,7 @@ with DAG(
     run_silver = DatabricksSubmitRunOperator(
         task_id='transform_silver_layer',
         databricks_conn_id='databricks_default',
-        existing_cluster_id='0423-091517-fba0ezs4',
+        existing_cluster_id='0429-084440-g8hctqqs',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/initial_load/02_Transform_Silver',
             'base_parameters': {'run_type': 'initial_load'}
@@ -70,12 +70,24 @@ with DAG(
     run_gold = DatabricksSubmitRunOperator(
         task_id='aggregate_gold_layer',
         databricks_conn_id='databricks_default',
-        existing_cluster_id='0423-091517-fba0ezs4',
+        existing_cluster_id='0429-084440-g8hctqqs',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/initial_load/03_Aggregate_Gold',
             'base_parameters': {'run_type': 'initial_load'}
         },
     )
 
+# 5. Databricks Gold Layer - Historical Sentiment Backfill
+    run_sentiment_initial = DatabricksSubmitRunOperator(
+        task_id='sentiment_inference_initial',
+        databricks_conn_id='databricks_default',
+        existing_cluster_id='0429-084440-g8hctqqs',
+        notebook_task={
+            # Make sure you save a copy of the notebook for initial load without the target_date filter
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/initial_load/04_Sentiment_Analysis_Tickets_Initial',
+            'base_parameters': {'run_type': 'initial_load'}
+        },
+    )
+
     # Define strict Izon kankei (dependencies)
-    trigger_vm_ingestion_adls2 >> trigger_vm_ingestion_db >> run_bronze >> run_silver >> run_gold
+    trigger_vm_ingestion_adls2 >> trigger_vm_ingestion_db >> run_bronze >> run_silver >> [run_gold, run_sentiment_initial]

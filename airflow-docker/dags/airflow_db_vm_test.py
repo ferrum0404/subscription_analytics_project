@@ -36,7 +36,7 @@ with DAG(
     test_databricks = DatabricksSubmitRunOperator(
         task_id='test_databricks_connection',
         databricks_conn_id='databricks_default',
-        existing_cluster_id='0423-091517-fba0ezs4',
+        existing_cluster_id='0429-084440-g8hctqqs',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/Airflow_Test',
         },
