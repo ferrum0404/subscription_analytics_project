@@ -60,6 +60,11 @@ def execute_script(script_name, script_args=None):
             "stderr": e.stderr
         }), 500
 
+@app.route('/run-test', methods=['POST'])
+def run_generator():
+    """Endpoint for Utility DAG: Generates mock CSV and JSON files"""
+    return execute_script("helloworld.py")
+
 # ==========================================
 # PHASE 1: INITIAL LOAD ENDPOINTS
 # ==========================================

@@ -25,7 +25,7 @@ with DAG(
     trigger_vm_ingestion = SimpleHttpOperator(
         task_id='trigger_azure_vm_ingestion',
         http_conn_id='azure_vm_webhook',
-        endpoint='run-sql-execution',
+        endpoint='run-test',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
         response_check=lambda response: response.json().get("status") == "success",
