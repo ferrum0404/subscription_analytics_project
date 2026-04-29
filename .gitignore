@@ -3,7 +3,6 @@
 *.json
 *.jsonl
 *.sql
-*.jsonld
 
 # Azure & Airflow stuff
 src/.env
