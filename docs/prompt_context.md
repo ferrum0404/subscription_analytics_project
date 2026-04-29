@@ -299,7 +299,7 @@ It's important to distinguish between the phase where data is generated locally 
 ### Initial Load
 This will include 2 DAGs:
     1. 01_initial_data_generation: The initial task will be to trigger the data generation program in the VM. Then, it will run the program to push SQL scripts to the source database (MockProject_db).
-    2. 02_initial_ingestion and medallion: The initial task will be to trigger the ingestion program to the staging storage in ADLS2 and the staging database. Then, it will run the Bronze, Silver, and Gold notebooks.
+    2. 02_initial_ingestion and medallion: The initial task will be to trigger the ingestion program to the staging storage in ADLS2 and the staging database. Then, it will run the Bronze, Silver, and Gold notebooks mentioned above.
 
 ### Incremental Load
 * The idea: it will consist of two parts - batching and streaming. Batching data will be generated daily, then sent to ADLS2 and staging databases, and then uploaded to medallion notebooks for processing. Streaming data will be generated in real-time by one program, then collected by another program and uploaded to ADLS2. There will be a Python file on Databricks applying AutoLoader to ingest into the bronze layer. From there, it will be processed along with the batching data at the end of the day.
@@ -309,3 +309,44 @@ This will include 2 DAGs:
     3. 01b_Stream_Ingest_Usage.ipynb: A notebook running continuously on Azure Databricks to retrieve usage files just sent to ADLS2 and ingest them into the Bronze Layer.
     4. 01_daily_data_generation: A DAG whose initial task is to trigger the data generation program for a specific date (target_date by default is the current date). It then runs the program to execute .sql scripts on the source database.
     5. 02_daily_ingestion_and_medallion: A DAG responsible for ingesting data from the source database into the staging database, from local to ADLS2. Then, from these staging sources, it ingests data into Bronze, Silver, and Gold tiers.
+
+### Daily Data Generation Logic
+* This is based on the original `1_data_generator.py` but have some tweaks:
+    * **State-Aware Incremental Generation (`1b_daily_generator.py`)**
+        * Eliminated the random seed anti-pattern and the flawed "regenerate and filter" logic.
+        * Engineered a true incremental state machine that reads historical CSV states locally before calculating net-new daily transactions.
+        * Implemented explicit directory traversal (`load_partitioned_csv` and `load_flat_csv`) to enforce structural integrity when reading existing state.
+        * Engineered dynamic SQL generation capable of producing both `INSERT` statements (for new keys) and `UPDATE` statements (for B2B seat deactivations).
+    * **Resilient Database Execution (`2b_daily_sql_execution.py`)**
+        * Removed orphaned static dimension tables from the daily SQL execution list.
+        * Implemented `establish_resilient_connection()` with a retry loop to mathematically guarantee resilience against Azure SQL Serverless cold-start timeouts.
+
+### Detailed incremental load DAG
+* **Cost-Optimized Auto Loader (`01b_Stream_Ingest_Usage`)**
+    * Designed a Databricks Auto Loader pipeline (`cloudFiles`) to ingest real-time JSONL telemetry with near-zero metadata overhead.
+    * Replaced the expensive 24/7 continuous stream with the `availableNow=True` trigger, shifting it to a highly cost-efficient batch-stream hybrid to protect the Azure budget constraint.
+* **Immutable Snapshots (`01a_Ingest_Bronze_Daily`)**
+    * Identified and removed the `.mode("overwrite")` anti-pattern for JDBC extractions.
+    * Refactored the extraction logic to `.mode("append")` with `ingestion_timestamp` tracking, ensuring the Bronze layer acts as a strict, immutable historical log of Azure SQL Database daily snapshots.
+
+#### Medallion Architecture: Silver Layer
+* **Snapshot Filtering (`02a_Transform_Silver_Daily`)**
+    * Corrected the `MERGE INTO` logic for reference tables to specifically filter for today's snapshot (`to_date(col("ingestion_timestamp")) == target_date`), preventing exponential data duplication and compute waste.
+* **Missing Transaction Integration**
+    * Added pipeline logic to process B2B `license_allocations` updates (deactivations).
+    * Added pipeline logic to process `usage_events` telemetry, including a strict temporal filter (`event_time <= current_timestamp()`) to block downstream anomalies.
+
+#### Medallion Architecture: Gold Layer
+* **Enforced Medallion Contract (`03a_Aggregate_Gold_Daily`)**
+    * Fixed the Medallion bypass by redirecting the `fact_daily_usage` aggregation to read from the cleansed Silver layer rather than the raw Bronze layer.
+* **Mathematical MRR Correction**
+    * Refactored the `fact_mrr_summary` logic to aggregate by the execution `target_date` (revenue point-in-time) rather than cohort `start_date`.
+    * Changed the write mode from Overwrite to Upsert to preserve historical revenue trends for PowerBI.
+* **Comprehensive Dimension Updates**
+    * Refactored `dim_users` logic to capture both net-new signups and existing users with subscription status changes.
+
+#### Orchestration Layer
+* **Parallel Processing & Idempotency (`daily_pipeline.py`)**
+    * Restructured the Airflow DAG to execute the Bronze Batch and Bronze Streaming notebooks in parallel.
+    * Established a strict Medallion dependency barrier, ensuring the Silver task only triggers upon total Bronze success.
+    * Fixed a critical idempotency flaw by explicitly passing `{{ dag_run.conf['target_date'] }}` into the Databricks `base_parameters`, ensuring the notebooks strictly process Airflow's logical execution date rather than the system's `date.today()`.
