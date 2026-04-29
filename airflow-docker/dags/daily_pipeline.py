@@ -33,13 +33,26 @@ with DAG(
         log_response=True
     )
 
-    # 2. Databricks Bronze Layer (Append mode)
-    run_bronze = DatabricksSubmitRunOperator(
-        task_id='ingest_bronze_layer_daily',
+    # 2A. Databricks Bronze Layer - BATCH (Append mode)
+    run_bronze_batch = DatabricksSubmitRunOperator(
+        task_id='ingest_bronze_layer_batch_daily',
         databricks_conn_id='databricks_default',
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/01a_Ingest_Bronze_Daily',
+            # Strictly passing target_date for Bekitousei
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
+        },
+    )
+
+    # 2B. Databricks Bronze Layer - STREAMING (AvailableNow mode)
+    run_bronze_stream = DatabricksSubmitRunOperator(
+        task_id='ingest_bronze_layer_stream_daily',
+        databricks_conn_id='databricks_default',
+        existing_cluster_id='0423-091517-fba0ezs4',
+        notebook_task={
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/01b_Stream_Ingest_Usage',
+            # Even if the stream notebook doesn't strictly filter by target_date, it's best practice to pass it for logging
             'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
         },
     )
@@ -51,7 +64,8 @@ with DAG(
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/02a_Transform_Silver_Daily',
-            'base_parameters': {'run_type': 'daily_incremental'}
+            # Fixed: Now passing target_date!
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
         },
     )
 
@@ -62,9 +76,10 @@ with DAG(
         existing_cluster_id='0423-091517-fba0ezs4',
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/03a_Aggregate_Gold_Daily',
-            'base_parameters': {'run_type': 'daily_incremental'}
+            # Fixed: Now passing target_date!
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
         },
     )
 
-    # Izon kankei (Dependencies)
-    trigger_vm_ingestion >> run_bronze >> run_silver >> run_gold
+    # Izon kankei (Dependencies): Parallel Bronze Execution
+    trigger_vm_ingestion >> [run_bronze_batch, run_bronze_stream] >> run_silver >> run_gold
