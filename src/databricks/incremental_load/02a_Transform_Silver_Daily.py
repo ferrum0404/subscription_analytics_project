@@ -147,15 +147,16 @@ execute_upsert(df_allocs, f"{silver_base}/license_allocations", "allocation_id")
 print("Processing Streaming Telemetry (Usage Events)...")
 
 # 2. Usage Events (Handling massive telemetry data & Anomaly Filtering)
-# Performance Optimization: We only scan Bronze records that were ingested TODAY by Auto Loader
 df_usage = spark.read.format("delta").load(f"{bronze_base}/usage_events") \
     .filter(to_date(col("ingestion_timestamp")) == target_date) \
     .filter(col("event_time") <= current_timestamp()) \
     .dropDuplicates(["event_id"]) \
     .withColumn("event_id", col("event_id").cast(IntegerType())) \
+    .withColumn("event_date", to_date(col("event_time"))) \
     .withColumn("silver_processing_time", current_timestamp())
 
 # Upsert ensures that if the streaming daemon sent a duplicate micro-batch, we don't double-count events
-execute_upsert(df_usage, f"{silver_base}/usage_events", "event_id")
+# We also partition by the newly created event_date for maximum performance
+execute_upsert(df_usage, f"{silver_base}/usage_events", "event_id", ["event_date"])
 
 print("\nKanryou! (Finished!) Silver Layer Incremental Pipeline is now COMPLETE.")
