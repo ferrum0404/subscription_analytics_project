@@ -9,7 +9,7 @@ from dotenv import load_dotenv # pyright: ignore[reportMissingImports]
 load_dotenv()
 
 # SQL Config
-SQL_OUTPUT_DIR = "../data/sql_scripts"
+SQL_OUTPUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'sql_scripts'))
 SERVER = os.getenv("SQL_SERVER")
 DATABASE = os.getenv("SQL_DATABASE")
 USERNAME = os.getenv("SQL_USER")
