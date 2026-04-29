@@ -9,3 +9,5 @@ src/.env
 airflow-docker/.env
 airflow-docker/logs
 airflow-docker/dags/__pycache__
+
+src/helloworld.py
