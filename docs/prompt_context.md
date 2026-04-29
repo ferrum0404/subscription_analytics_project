@@ -45,8 +45,8 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
         * **Phase 1:** Setup environment; Generate data
         * **Phase 2:** Build database, datalake for data ingestion
         * **Phase 3:** Build Medallion pipeline
-        * **Phase 4:** Build PowerBI dashboard
-        * **Phase 5:** Train regression, sentiment analysis model(s)
+        * **Phase 4:** Apply Sentiment Analysis, Machine Learning
+        * **Phase 5:** Build PowerBI dashboard
         * **Phase 6:** Prepare for documentation & presentation
 
 ## Documents
