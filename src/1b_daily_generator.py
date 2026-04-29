@@ -50,6 +50,7 @@ def load_current_state():
     users_df = load_flat_csv("users")
     allocs_df = load_flat_csv("license_allocations")
     keys_df = load_flat_csv("license_keys")
+    tickets_df = load_flat_csv("support_tickets")
     subs_df = load_partitioned_csv("subscriptions")
     payments_df = load_partitioned_csv("payments")
     
@@ -65,10 +66,11 @@ def load_current_state():
         'subscription_id': subs_df['subscription_id'].max() if not subs_df.empty else 0,
         'payment_id': payments_df['payment_id'].max() if not payments_df.empty else 0,
         'license_id': keys_df['license_id'].max() if not keys_df.empty else 0,
-        'allocation_id': allocs_df['allocation_id'].max() if not allocs_df.empty else 0
+        'allocation_id': allocs_df['allocation_id'].max() if not allocs_df.empty else 0,
+        'ticket_id': tickets_df['ticket_id'].max() if not tickets_df.empty else 0
     }
     
-    return users_df, subs_df, allocs_df, max_ids
+    return users_df, subs_df, allocs_df, tickets_df, max_ids
 
 # ==========================================
 # 2. DELTA GENERATION (Create Sabun)
@@ -168,6 +170,34 @@ def process_daily_licenses(target_date, new_subs_df, active_allocs_df, all_users
 
     return pd.DataFrame(new_keys), pd.DataFrame(new_allocations), pd.DataFrame(updated_allocations)
 
+def generate_daily_tickets(active_users_list, target_date, current_max_ticket_id):
+    """Generates new support tickets for a small subset of active users."""
+    new_tickets = []
+    ticket_id = current_max_ticket_id + 1
+    
+    if not active_users_list:
+        return pd.DataFrame()
+        
+    # Simulate a 1.5% daily ticket creation rate among users
+    num_tickets_today = max(1, int(len(active_users_list) * 0.015))
+    num_tickets_today = min(num_tickets_today, len(active_users_list))
+        
+    complaining_users = random.sample(active_users_list, num_tickets_today)
+    categories = ["billing", "technical", "account", "general", "cancellation_request"]
+    
+    for uid in complaining_users:
+        new_tickets.append({
+            "ticket_id": ticket_id,
+            "user_id": uid,
+            "category": random.choice(categories),
+            "description": fake.paragraph(nb_sentences=3).replace("\n", " "), # Clean up newline characters
+            "status": "Open",
+            "created_date": target_date
+        })
+        ticket_id += 1
+        
+    return pd.DataFrame(new_tickets)
+
 # ==========================================
 # 3. EXPORT HELPERS
 # ==========================================
@@ -223,7 +253,7 @@ def main():
     print(f"Hajimemashou! Running Daily Incremental Generation for: {target_date}\n")
 
     # 1. State Retrieval
-    users_df, subs_df, allocs_df, max_ids = load_current_state()
+    users_df, subs_df, allocs_df, tickets_df, max_ids = load_current_state()
     active_subs_df = subs_df[subs_df['status'] == 'active'].copy()
     active_allocs_df = allocs_df[allocs_df['status'] == 'active'].copy() if not allocs_df.empty else pd.DataFrame()
     all_users_list = users_df['user_id'].tolist()
@@ -240,10 +270,19 @@ def main():
     new_keys, new_allocs, updated_allocs = process_daily_licenses(
         target_date, new_subs_only, active_allocs_df, all_users_list, max_ids
     )
+    
+    # Generate Support Tickets Delta
+    new_tickets_df = generate_daily_tickets(all_users_list, target_date, max_ids['ticket_id'])
 
-    # 3. Export CSVs to ADLS2 landing zone
+    # 3. Export CSVs to ADLS2 landing zone (Daily Deltas)
     print("Exporting flat and partitioned CSV files...")
     if not daily_users.empty: daily_users.to_csv(f"{OUTPUT_DIR}/users_{target_date}.csv", index=False)
+    if not new_tickets_df.empty:
+        new_tickets_df.to_csv(f"{OUTPUT_DIR}/support_tickets_{target_date}.csv", index=False)
+        # Update local state machine for tickets
+        state_tickets_path = f"{STATE_DIR}/support_tickets.csv"
+        new_tickets_df.to_csv(state_tickets_path, mode='a', header=not os.path.exists(state_tickets_path), index=False)
+        
     export_partitioned_csv_local(daily_subs_export, "subscriptions", "start_date", target_date)
     export_partitioned_csv_local(daily_payments, "payments", "payment_date", target_date)
 
