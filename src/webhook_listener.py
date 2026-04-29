@@ -61,8 +61,7 @@ def execute_script(script_name, script_args=None):
         }), 500
 
 @app.route('/run-test', methods=['POST'])
-def run_generator():
-    """Endpoint for Utility DAG: Generates mock CSV and JSON files"""
+def run_test():
     return execute_script("helloworld.py")
 
 # ==========================================

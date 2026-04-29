@@ -23,7 +23,7 @@ with DAG(
 
     # Task: Test Azure VM Connection
     trigger_vm_ingestion = SimpleHttpOperator(
-        task_id='trigger_azure_vm_ingestion',
+        task_id='trigger_azure_vm',
         http_conn_id='azure_vm_webhook',
         endpoint='run-test',
         method='POST',
