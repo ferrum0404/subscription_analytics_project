@@ -58,6 +58,8 @@ def execute_upsert(df_updates, target_table_path, merge_key, partition_cols=None
 
 # COMMAND ----------
 
+from pyspark.sql.window import Window
+from pyspark.sql.functions import row_number, desc
 print("Processing Dimensional Data...")
 
 # Users: Filter Bronze for only users who signed up on the target_date
@@ -75,10 +77,16 @@ execute_upsert(df_users, f"{silver_base}/users", "user_id")
 # These are now daily snapshots in Bronze. We MUST filter for today's snapshot!
 ref_tables = [("products", "product_id"), ("subscription_plans", "plan_id"), ("license_keys", "license_id")]
 
+# 1. Define window to partition by Primary Key and order by latest ingestion
 for table, pk in ref_tables:
+    window_spec = Window.partitionBy(pk).orderBy(desc("ingestion_timestamp"))
+
     df_ref = spark.read.format("delta").load(f"{bronze_base}/{table}") \
         .filter(to_date(col("ingestion_timestamp")) == target_date) \
         .withColumn(pk, col(pk).cast(IntegerType())) \
+        .withColumn("row_num", row_number().over(window_spec)) \
+        .filter(col("row_num") == 1) \
+        .drop("row_num") \
         .withColumn("silver_processing_time", current_timestamp())
         
     execute_upsert(df_ref, f"{silver_base}/{table}", pk)
@@ -125,22 +133,29 @@ print("\nKanryou! (Finished!) Silver Layer Incremental Pipeline Complete.")
 
 # COMMAND ----------
 
+from pyspark.sql.types import TimestampType, LongType
 # ==========================================
 # MISSING TRANSACTIONAL & TELEMETRY DATA
 # ==========================================
 
 print("Processing License Allocations...")
 
-# 1. License Allocations (Capturing New Seats and Deactivations)
-# First filter for today's snapshot, THEN filter for today's business events
+# 1. Define the window to isolate the latest ingestion
+window_spec = Window.partitionBy("allocation_id").orderBy(desc("ingestion_timestamp"))
+
+# 2. Extract, format, and deduplicate
 df_allocs = spark.read.format("delta").load(f"{bronze_base}/license_allocations") \
     .filter(to_date(col("ingestion_timestamp")) == target_date) \
     .filter((to_date(col("activation_date")) == target_date) | (to_date(col("deactivation_date")) == target_date)) \
     .withColumn("allocation_id", col("allocation_id").cast(IntegerType())) \
     .withColumn("license_id", col("license_id").cast(IntegerType())) \
     .withColumn("user_id", col("user_id").cast(IntegerType())) \
+    .withColumn("row_num", row_number().over(window_spec)) \
+    .filter(col("row_num") == 1) \
+    .drop("row_num") \
     .withColumn("silver_processing_time", current_timestamp())
 
+# 3. Execute safe upsert
 execute_upsert(df_allocs, f"{silver_base}/license_allocations", "allocation_id")
 
 
@@ -149,14 +164,13 @@ print("Processing Streaming Telemetry (Usage Events)...")
 # 2. Usage Events (Handling massive telemetry data & Anomaly Filtering)
 df_usage = spark.read.format("delta").load(f"{bronze_base}/usage_events") \
     .filter(to_date(col("ingestion_timestamp")) == target_date) \
+    .withColumn("event_time", col("event_time").cast(TimestampType())) \
     .filter(col("event_time") <= current_timestamp()) \
     .dropDuplicates(["event_id"]) \
-    .withColumn("event_id", col("event_id").cast(IntegerType())) \
+    .withColumn("event_id", col("event_id").cast(LongType())) \
     .withColumn("event_date", to_date(col("event_time"))) \
     .withColumn("silver_processing_time", current_timestamp())
 
-# Upsert ensures that if the streaming daemon sent a duplicate micro-batch, we don't double-count events
-# We also partition by the newly created event_date for maximum performance
 execute_upsert(df_usage, f"{silver_base}/usage_events", "event_id", ["event_date"])
 
 print("\nKanryou! (Finished!) Silver Layer Incremental Pipeline is now COMPLETE.")

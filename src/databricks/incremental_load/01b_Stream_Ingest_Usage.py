@@ -31,14 +31,15 @@ schema_path = f"abfss://staging@{storage_account}.dfs.core.windows.net/_schemas/
 # ==========================================
 from pyspark.sql.types import StructType, StructField, IntegerType, StringType, TimestampType
 from pyspark.sql.functions import current_timestamp, lit
+from pyspark.sql.types import LongType
 
-# Enforce strict schema based on the JSONL payload
+# Adjust the schema to match the inferred state of the existing Delta table
 event_schema = StructType([
-    StructField("event_id", IntegerType(), False), # Cannot be null
-    StructField("user_id", IntegerType(), True),
-    StructField("product_id", IntegerType(), True),
+    StructField("event_id", LongType(), True), 
+    StructField("event_time", StringType(), True),
     StructField("event_type", StringType(), True),
-    StructField("event_time", TimestampType(), True)
+    StructField("product_id", LongType(), True),
+    StructField("user_id", LongType(), True)
 ])
 
 # Initialize Auto Loader stream
