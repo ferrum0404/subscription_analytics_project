@@ -41,7 +41,7 @@ with DAG(
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/01a_Ingest_Bronze_Daily',
             # Strictly passing target_date for Bekitousei
-            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
         },
     )
 
@@ -53,7 +53,7 @@ with DAG(
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/01b_Stream_Ingest_Usage',
             # Even if the stream notebook doesn't strictly filter by target_date, it's best practice to pass it for logging
-            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
         },
     )
 
@@ -65,7 +65,7 @@ with DAG(
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/02a_Transform_Silver_Daily',
             # Fixed: Now passing target_date!
-            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
         },
     )
 
@@ -77,7 +77,7 @@ with DAG(
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/03a_Aggregate_Gold_Daily',
             # Fixed: Now passing target_date!
-            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
         },
     )
 
@@ -89,7 +89,7 @@ with DAG(
         notebook_task={
             'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/incremental_load/04_Sentiment_Analysis_Tickets',
             # Strictly passing target_date to ensure we only score today's tickets
-            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf["target_date"] }}'}
+            'base_parameters': {'run_type': 'daily_incremental', 'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
         },
     )
 
