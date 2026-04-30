@@ -9,18 +9,18 @@ default_args = {
     'depends_on_past': False,
     'email_on_failure': False,
     'email_on_retry': False,
-    'retries': 0, # Set to 0 for initial load to prevent messy partial state retries
-    'retry_delay': timedelta(minutes=5),
+    'retries': 1,
+    'retry_delay': timedelta(minutes=3),
 }
 
 # Define the DAG
 with DAG(
     dag_id='02_initial_ingestion_and_medallion',
     default_args=default_args,
-    start_date=datetime(2023, 1, 1),
-    schedule_interval=None, # Strictly run once for initial load
+    start_date=datetime(2026, 4, 8),
+    schedule_interval='@once',
     catchup=False,
-    tags=['production', 'initial_load', 'medallion'],
+    tags=['data', 'initial', 'pipeline'],
 ) as dag:
 
     # 1. Trigger Data Ingestion on Azure VM

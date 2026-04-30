@@ -9,16 +9,16 @@ default_args = {
     'depends_on_past': False,
     'email_on_failure': False,
     'retries': 1,
-    'retry_delay': timedelta(minutes=5),
+    'retry_delay': timedelta(minutes=3),
 }
 
 with DAG(
     dag_id='02_daily_ingestion_and_medallion',
     default_args=default_args,
-    start_date=datetime(2024, 4, 1),
-    schedule_interval=None, # Triggered ONLY by the generation DAG
+    start_date=datetime(2026, 4, 8),
+    schedule_interval='@daily',
     catchup=False,
-    tags=['production', 'daily_batch', 'pipeline'],
+    tags=['data', 'daily_batch', 'pipeline'],
 ) as dag:
 
     # 1. Trigger VM to INGEST (upload) the generated data to ADLS2 and Azure SQL

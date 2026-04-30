@@ -15,10 +15,10 @@ default_args = {
 with DAG(
     dag_id='01_daily_data_generation',
     default_args=default_args,
-    start_date=datetime(2024, 4, 1), 
+    start_date=datetime(2026, 4, 8), 
     schedule_interval='@daily',
     catchup=False,
-    tags=['production', 'daily_batch', 'generation'],
+    tags=['data', 'daily_batch', 'generation'],
 ) as dag:
 
     # 1. GENERATE data locally as CSVs and .sql files

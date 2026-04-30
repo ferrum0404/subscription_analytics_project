@@ -17,10 +17,10 @@ default_args = {
 with DAG(
     dag_id='01_initial_data_generation',
     default_args=default_args,
-    start_date=datetime(2023, 1, 1),
-    schedule_interval="@once", # Strictly manual trigger. Data generation should not run on a cron schedule.
+    start_date=datetime(2026, 4, 8),
+    schedule_interval='@once',
     catchup=False,
-    tags=['utility', 'setup', 'mock_data'],
+    tags=['data', 'initial', 'generation'],
 ) as dag:
 
     # 1. Trigger Data Generator Script (1_data_generator.py)
