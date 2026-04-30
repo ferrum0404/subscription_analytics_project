@@ -322,12 +322,19 @@ This will include 2 DAGs:
         * Implemented `establish_resilient_connection()` with a retry loop to mathematically guarantee resilience against Azure SQL Serverless cold-start timeouts.
 
 ### Detailed incremental load DAG
-* **Cost-Optimized Auto Loader (`01b_Stream_Ingest_Usage`)**
-    * Designed a Databricks Auto Loader pipeline (`cloudFiles`) to ingest real-time JSONL telemetry with near-zero metadata overhead.
-    * Replaced the expensive 24/7 continuous stream with the `availableNow=True` trigger, shifting it to a highly cost-efficient batch-stream hybrid to protect the Azure budget constraint.
+#### Medallion Architecture: Bronze Layer
 * **Immutable Snapshots (`01a_Ingest_Bronze_Daily`)**
     * Identified and removed the `.mode("overwrite")` anti-pattern for JDBC extractions.
     * Refactored the extraction logic to `.mode("append")` with `ingestion_timestamp` tracking, ensuring the Bronze layer acts as a strict, immutable historical log of Azure SQL Database daily snapshots.
+    *   **Diagnosed Ambiguity Errors:** Identified that raw Bronze tables contained duplicate primary keys from intra-day updates, causing `MERGE INTO` failures.
+    *   **Implemented Window Functions:** Applied PySpark Window partitioning and `row_number()` logic to isolate the latest `ingestion_timestamp`.
+* **Cost-Optimized Auto Loader (`01b_Stream_Ingest_Usage`)**
+    * Designed a Databricks Auto Loader pipeline (`cloudFiles`) to ingest real-time JSONL telemetry with near-zero metadata overhead.
+    * Replaced the expensive 24/7 continuous stream with the `availableNow=True` trigger, shifting it to a highly cost-efficient batch-stream hybrid to protect the Azure budget constraint.
+    *   **Diagnosed Schema Conflicts:** Traced the `[DELTA_FAILED_TO_MERGE_FIELDS]` errors to strict `StructType` constraints clashing with Spark's inferred physical schema.
+    *   **Audited Physical Storage:** Executed a physical schema read to verify that identifiers were stored as `LongType` and timestamps as `StringType`.
+    *   **Aligned Source Constraints:** Updated the streaming `StructType` to strictly mirror the physical Delta table, ensuring seamless ingestion.
+    *   **Purged State Metadata:** Deleted corrupted Auto Loader *Joutai* (state) directories (`checkpointLocation` and `schemaLocation`) to prevent historical state conflicts.
 
 #### Medallion Architecture: Silver Layer
 * **Snapshot Filtering (`02a_Transform_Silver_Daily`)**
@@ -335,6 +342,8 @@ This will include 2 DAGs:
 * **Missing Transaction Integration**
     * Added pipeline logic to process B2B `license_allocations` updates (deactivations).
     * Added pipeline logic to process `usage_events` telemetry, including a strict temporal filter (`event_time <= current_timestamp()`) to block downstream anomalies.
+*   **Secured Transactional Integrity:** Deduplicated reference tables (products, plans, keys) and transactional event tables (`license_allocations`) before executing Silver layer upserts.
+*   **Deferred Schema Enforcement:** Shifted the `TimestampType` casting logic from the Bronze ingestion layer to the Silver transformation pipeline to prevent bottlenecks. 
 
 #### Medallion Architecture: Gold Layer
 * **Enforced Medallion Contract (`03a_Aggregate_Gold_Daily`)**
