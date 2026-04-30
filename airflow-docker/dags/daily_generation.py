@@ -16,7 +16,7 @@ with DAG(
     dag_id='01_daily_data_generation',
     default_args=default_args,
     start_date=datetime(2026, 4, 8), 
-    schedule_interval='@daily',
+    schedule_interval='30 5 * * *',
     catchup=False,
     tags=['data', 'daily_batch', 'generation'],
 ) as dag:
@@ -45,13 +45,5 @@ with DAG(
         log_response=True
     )
 
-    # 3. Trigger the Medallion ingestion pipeline
-    trigger_pipeline_dag = TriggerDagRunOperator(
-        task_id='trigger_ingestion_and_medallion',
-        trigger_dag_id='02_daily_ingestion_and_medallion',
-        conf={"target_date": "{{ dag_run.conf.get('target_date', ds) }}"}, 
-        wait_for_completion=False 
-    )
-
     # Updated Izon kankei (Dependencies)
-    trigger_vm_generation >> trigger_vm_sql_execution >> trigger_pipeline_dag
+    trigger_vm_generation >> trigger_vm_sql_execution

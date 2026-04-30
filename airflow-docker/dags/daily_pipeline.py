@@ -16,7 +16,7 @@ with DAG(
     dag_id='02_daily_ingestion_and_medallion',
     default_args=default_args,
     start_date=datetime(2026, 4, 8),
-    schedule_interval='@daily',
+    schedule_interval='30 6 * * *',
     catchup=False,
     tags=['data', 'daily_batch', 'pipeline'],
 ) as dag:

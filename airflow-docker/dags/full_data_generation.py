@@ -45,12 +45,5 @@ with DAG(
         log_response=True
     )
 
-    trigger_pipeline_dag = TriggerDagRunOperator(
-        task_id='trigger_ingestion_and_medallion',
-        trigger_dag_id='02_initial_ingestion_and_medallion',
-        conf={"target_date": "{{ ds }}"}, 
-        wait_for_completion=False 
-    )
-
     # Define strict Junban (sequence)
-    run_data_generator >> run_sql_execution >> trigger_pipeline_dag
+    run_data_generator >> run_sql_execution
