@@ -22,13 +22,13 @@ with DAG(
 ) as dag:
 
     # 1. Trigger VM to INGEST (upload) the generated data to ADLS2 and Azure SQL
-    trigger_vm_ingestion = SimpleHttpOperator(
+    trigger_vm_upload = SimpleHttpOperator(
         task_id='trigger_azure_vm_daily_upload',
         http_conn_id='azure_vm_webhook',
         endpoint='run-daily-upload',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026", "Content-Type": "application/json"},
-        data=json.dumps({"target_date": "{{ dag_run.conf['target_date'] }}"}),
+        data=json.dumps({"target_date": "{{ dag_run.conf.get('target_date', ds) }}"}),
         response_check=lambda response: response.json().get("status") == "success",
         log_response=True
     )
@@ -94,4 +94,4 @@ with DAG(
     )
 
     # Izon kankei (Dependencies): Parallel Bronze and Parallel Gold Execution
-    trigger_vm_ingestion >> [run_bronze_batch, run_bronze_stream] >> run_silver >> [run_gold, run_sentiment_daily]
+    trigger_vm_upload >> [run_bronze_batch, run_bronze_stream] >> run_silver >> [run_gold, run_sentiment_daily]

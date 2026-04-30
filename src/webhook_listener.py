@@ -77,13 +77,13 @@ def run_sql_execution():
     """Endpoint for Utility DAG: Seeds the raw Azure SQL Database"""
     return execute_script("2_sql_execution.py")
 
-@app.route('/run-ingestion-adls2', methods=['POST'])
-def run_ingestion_adls2():
+@app.route('/run-upload-adls2', methods=['POST'])
+def run_upload_adls2():
     """Endpoint for Medallion Initial Load DAG (Executes ADLS ingestion)"""
     return execute_script("3_adls_upload.py")
 
-@app.route('/run-ingestion-db', methods=['POST'])
-def run_ingestion_db():
+@app.route('/run-upload-db', methods=['POST'])
+def run_upload_db():
     """Endpoint for Medallion Initial Load DAG (Executes Staging DB ingestion)"""
     return execute_script("4_database_upload.py")
 

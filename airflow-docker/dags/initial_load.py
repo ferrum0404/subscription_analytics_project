@@ -24,20 +24,20 @@ with DAG(
 ) as dag:
 
     # 1. Trigger Data Ingestion on Azure VM
-    trigger_vm_ingestion_adls2 = SimpleHttpOperator(
-        task_id='trigger_azure_vm_ingestion_adls',
+    trigger_vm_upload_adls2 = SimpleHttpOperator(
+        task_id='trigger_azure_vm_upload_adls',
         http_conn_id='azure_vm_webhook',
-        endpoint='run-ingestion-adls2',
+        endpoint='run-upload-adls2',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
         response_check=lambda response: response.json().get("status") == "success",
         log_response=True
     )
 
-    trigger_vm_ingestion_db = SimpleHttpOperator(
-        task_id='trigger_azure_vm_ingestion_db',
+    trigger_vm_upload_db = SimpleHttpOperator(
+        task_id='trigger_azure_vm_upload_db',
         http_conn_id='azure_vm_webhook',
-        endpoint='run-ingestion-db',
+        endpoint='run-upload-db',
         method='POST',
         headers={"Authorization": "Bearer kensho-mock-project-token-2026"},
         response_check=lambda response: response.json().get("status") == "success",
@@ -90,4 +90,4 @@ with DAG(
     )
 
     # Define strict Izon kankei (dependencies)
-    trigger_vm_ingestion_adls2 >> trigger_vm_ingestion_db >> run_bronze >> run_silver >> [run_gold, run_sentiment_initial]
+    trigger_vm_upload_adls2 >> trigger_vm_upload_db >> run_bronze >> run_silver >> [run_gold, run_sentiment_initial]
