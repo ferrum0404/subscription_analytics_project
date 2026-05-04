@@ -93,19 +93,29 @@ for table, pk in ref_tables:
 
 # COMMAND ----------
 
+from pyspark.sql.window import Window
+from pyspark.sql.functions import row_number, desc
+
 print("Processing Transactional Data...")
 
 # Subscriptions: Filter for state changes on target_date
-df_subs = spark.read.format("delta").load(f"{bronze_base}/subscriptions") \
-    .filter((to_date(col("start_date")) == target_date) | (to_date(col("end_date")) == target_date)) \
-    .withColumn("subscription_id", col("subscription_id").cast(IntegerType())) \
-    .withColumn("user_id", col("user_id").cast(IntegerType())) \
-    .withColumn("plan_id", col("plan_id").cast(IntegerType())) \
-    .withColumn("start_date", to_date(col("start_date"))) \
-    .withColumn("end_date", to_date(col("end_date"))) \
-    .withColumn("silver_processing_time", current_timestamp())
+# 1. Load and Filter
+df_raw = spark.read.format("delta").load(f"{bronze_base}/subscriptions") \
+    .filter((to_date(col("start_date")) == target_date) | (to_date(col("end_date")) == target_date))
 
-execute_upsert(df_subs, f"{silver_base}/subscriptions", "subscription_id", ["year", "month"])
+# 2. Deduplicate using Window function
+# Assuming 'ingestion_timestamp' exists in Bronze to identify the latest record
+window_spec = Window.partitionBy("subscription_id").orderBy(desc("silver_processing_time"))
+
+df_deduped = df_raw \
+    .withColumn("subscription_id", col("subscription_id").cast(IntegerType())) \
+    .withColumn("silver_processing_time", current_timestamp()) \
+    .withColumn("rn", row_number().over(window_spec)) \
+    .filter(col("rn") == 1) \
+    .drop("rn")
+
+# 3. Execute Upsert
+execute_upsert(df_deduped, f"{silver_base}/subscriptions", "subscription_id", ["year", "month"])
 
 # Payments: Filter for payments processed on target_date
 df_payments = spark.read.format("delta").load(f"{bronze_base}/payments") \
