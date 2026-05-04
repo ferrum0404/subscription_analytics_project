@@ -81,7 +81,7 @@ with DAG(
         },
     )
 
-# 5. Databricks Gold Layer - Sentiment Inference
+    # 5A. Databricks Gold Layer - Sentiment Inference
     run_sentiment_daily = DatabricksSubmitRunOperator(
         task_id='sentiment_inference_daily',
         databricks_conn_id='databricks_default',
@@ -93,5 +93,27 @@ with DAG(
         },
     )
 
+    # 5B. Databricks ML Inference - Churn
+    run_churn_inference = DatabricksSubmitRunOperator(
+        task_id='churn_inference_daily',
+        databricks_conn_id='databricks_default',
+        existing_cluster_id='0429-084440-g8hctqqs',
+        notebook_task={
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/machine_learning/02a_Inference_Churn_Daily',
+            'base_parameters': {'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
+        },
+    )
+
+    # 5C. Databricks ML Inference - Segmentation
+    run_segmentation_inference = DatabricksSubmitRunOperator(
+        task_id='segmentation_inference_daily',
+        databricks_conn_id='databricks_default',
+        existing_cluster_id='0429-084440-g8hctqqs',
+        notebook_task={
+            'notebook_path': '/Workspace/Users/ferrum0404@gmail.com/mockproject/machine_learning/02c_Inference_Segmentation_Daily',
+            'base_parameters': {'target_date': '{{ dag_run.conf.get("target_date", ds) }}'}
+        },
+    )
+
     # Izon kankei (Dependencies): Parallel Bronze and Parallel Gold Execution
-    trigger_vm_upload >> [run_bronze_batch, run_bronze_stream] >> run_silver >> [run_gold, run_sentiment_daily]
+    trigger_vm_upload >> [run_bronze_batch, run_bronze_stream] >> run_silver >> [run_gold, run_sentiment_daily] >> run_churn_inference >> run_segmentation_inference
