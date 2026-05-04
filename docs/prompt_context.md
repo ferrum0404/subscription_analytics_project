@@ -374,3 +374,50 @@ This will include 2 DAGs:
 ### 3. Debugging & Infrastructure Troubleshooting
 * **Spark/Scala Architecture Downgrade:** We diagnosed a critical version incompatibility between Spark 4.0 (Scala 2.13) and SynapseML (Scala 2.12), successfully migrating your cluster down to a stable Long Term Support version (DBR 14.3 LTS).
 * **Advanced Error Handling:** We fixed silent `NULL` failures by mapping the exact `v3.1/sentiment` REST path and implementing defense-in-depth PySpark logic to trap both network-level HTTP errors and Azure document-level API errors.
+
+## Mock Project's Full Workflow
+### Initial Load
+1. Delete mock_data_export/, sql_scripts, folders on staging & lakehouse, tables on MockProject_db
+2. Run DAG 00_local_connect_to_vm_and_databricks
+3. Run DAG 01_initial_data_generation
+4. Run DAG 02_initial_ingestion_and_medallion
+
+### Daily Incremental Load + Sentiment Analysis + ML Inference
+1. Delete daily_export, daily_sql_scripts, streaming_landing
+2. Run bash streaming_service
+3. Run DAG 00_local_connect_to_vm_and_databricks
+4. Run DAG 01_daily_data_generation
+5. Run DAG 02_daily_ingestion_and_medallion
+6. Run DAG 03_monthly_mrr_forecast
+
+### Training models
+Run DAG quarterly_model_training
+
+### PowerBI
+*TBD*
+
+## Machine Learning Implementation
+### 1. Architectural Design
+*   **Decoupled Machine Learning Logic:** We rejected the monolithic notebook approach. We established strict architectural boundaries between model training and daily/monthly inference.
+*   **Version Control Integration:** Integrated MLflow across all models to ensure complete artifact tracking, hyperparameter logging, and model registry governance.
+*   **Stateless Inference Pipelines:** Designed the inference notebooks to be strictly stateless, enforcing the retrieval of exact model weights and `StandardScaler` artifacts from the MLflow registry rather than re-fitting data.
+
+### 2. Model Training & Feature Engineering
+*   **Churn Prediction (Classification):**
+    *   Engineered a derivative 14-day behavioral decay ratio to capture usage drop-offs.
+    *   Resolved severe temporal data type leaks by pruning Medallion metadata (`ingestion_timestamp`) and PySpark timestamps from the training matrix.
+    *   Trained and registered a baseline Random Forest classifier.
+*   **MRR Forecasting (Time-Series):**
+    *   Engineered 3-month rolling lag features to provide historical context to the `RandomForestRegressor`.
+    *   Optimized memory processing by casting financial `DecimalType` columns to `DoubleType` prior to single-node Pandas conversion.
+    *   Validated matrix shapes to prevent overfitting on insufficient historical data.
+*   **Subscriber Segmentation (Clustering):**
+    *   Assembled a user-centric feature matrix aggregating lifetime usage and account age.
+    *   Implemented a nested MLflow programmatic loop to execute the Elbow/Silhouette method.
+    *   Mathematically verified that the optimal cluster size for your user base is $K=2$.
+
+### 3. Pipeline Orchestration
+*   **Daily Medallion DAG Update:** Appended the lightweight Churn and Segmentation inference notebooks to run after the completion of your daily Gold layer transformations.
+*   **Monthly Forecast DAG Creation:** Prevented SLA bottlenecks by isolating the heavy MRR forecasting logic into a dedicated monthly DAG (`03_monthly_mrr_forecast`).
+*   **Cross-DAG Dependencies:** Implemented an `ExternalTaskSensor` to ensure the monthly forecast only executes after the daily pipeline successfully closes the books on the final day of the prior month.
+*   **Quarterly Training DAG Creation:** Engineered a dedicated `04_quarterly_model_training` DAG that enforces strict sequential execution to prevent Databricks cluster compute starvation and Out-Of-Memory (OOM) errors.
