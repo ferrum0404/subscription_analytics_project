@@ -36,7 +36,7 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
 * Deadline: May 5th, total *16 working days* starting from April 8th
 
 ## Architecture Diagram
-![ArchDiagram](ArchDiagram_v7.svg)
+![ArchDiagram](ArchDiagram_v8.svg)
 
 ## Personal project managementment problem
 * Solved by applying "Personal Kanban":
@@ -46,7 +46,7 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
         * **Phase 2:** Build database, datalake for data ingestion
         * **Phase 3:** Build Medallion pipeline
         * **Phase 4:** Apply Sentiment Analysis, Machine Learning
-        * **Phase 5:** Build PowerBI dashboard
+        * **Phase 5:** Build data dashboard
         * **Phase 6:** Prepare for documentation & presentation
 
 ## Documents
@@ -61,7 +61,6 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
 * Azure Databricks
 * Azure ML
 * Language
-* PowerBI
 * Airflow and relating orchestration services
 * Azure VM
 
@@ -344,6 +343,7 @@ This will include 2 DAGs:
     * Added pipeline logic to process `usage_events` telemetry, including a strict temporal filter (`event_time <= current_timestamp()`) to block downstream anomalies.
 *   **Secured Transactional Integrity:** Deduplicated reference tables (products, plans, keys) and transactional event tables (`license_allocations`) before executing Silver layer upserts.
 *   **Deferred Schema Enforcement:** Shifted the `TimestampType` casting logic from the Bronze ingestion layer to the Silver transformation pipeline to prevent bottlenecks. 
+*   **Implementation of Deduplication:** Developed a Window-based ranking solution to ensure that only one record per `subscription_id` reaches the Silver layer.
 
 #### Medallion Architecture: Gold Layer
 * **Enforced Medallion Contract (`03a_Aggregate_Gold_Daily`)**
@@ -394,7 +394,7 @@ This will include 2 DAGs:
 Run DAG quarterly_model_training
 
 ### PowerBI
-*TBD*
+1. Run Insert_tables.sql
 
 ## Machine Learning Implementation
 ### 1. Architectural Design
