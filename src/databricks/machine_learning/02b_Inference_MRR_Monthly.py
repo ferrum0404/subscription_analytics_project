@@ -58,7 +58,7 @@ X_inference = pdf_mrr_target[features]
 # 3. SUIRON (Inference)
 # ==========================================
 # IMPORTANT: Replace YOUR_RUN_ID with the 32-character ID from your MLflow registry
-model_uri = "runs:/f22bbce0f0f7442ca9b7505a477c06a1/model"
+model_uri = "runs:/783d7cd087554532b13ef25b8c579153/model"
 loaded_model = mlflow.sklearn.load_model(model_uri)
 
 forecast = loaded_model.predict(X_inference)

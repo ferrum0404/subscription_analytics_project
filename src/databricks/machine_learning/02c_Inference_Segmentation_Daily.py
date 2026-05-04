@@ -57,8 +57,8 @@ user_ids = pdf_matrix["user_id"]
 # 3. SUIRON (Inference)
 # ==========================================
 # IMPORTANT: Replace YOUR_RUN_ID with the 32-character ID from your MLflow registry
-kmeans_uri = "runs:/16b3eccb418140f5a9107e68a420d346/best_model"
-scaler_uri = "runs:/16b3eccb418140f5a9107e68a420d346/scaler"
+kmeans_uri = "runs:/da98666067ff40f2981ccb601331274f/best_model"
+scaler_uri = "runs:/da98666067ff40f2981ccb601331274f/scaler"
 
 loaded_model = mlflow.sklearn.load_model(kmeans_uri)
 loaded_scaler = mlflow.sklearn.load_model(scaler_uri)
