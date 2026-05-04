@@ -393,8 +393,8 @@ This will include 2 DAGs:
 ### Training models
 Run DAG quarterly_model_training
 
-### PowerBI
-1. Run Insert_tables.sql
+### Data dashboard
+Run Insert_tables.sql
 
 ## Machine Learning Implementation
 ### 1. Architectural Design
@@ -421,3 +421,19 @@ Run DAG quarterly_model_training
 *   **Monthly Forecast DAG Creation:** Prevented SLA bottlenecks by isolating the heavy MRR forecasting logic into a dedicated monthly DAG (`03_monthly_mrr_forecast`).
 *   **Cross-DAG Dependencies:** Implemented an `ExternalTaskSensor` to ensure the monthly forecast only executes after the daily pipeline successfully closes the books on the final day of the prior month.
 *   **Quarterly Training DAG Creation:** Engineered a dedicated `04_quarterly_model_training` DAG that enforces strict sequential execution to prevent Databricks cluster compute starvation and Out-Of-Memory (OOM) errors.
+
+## Data Dashboard
+### Executive Financials Dashboard
+*   Engineered the SQL to extract MRR, ARR, and Churn metrics.
+*   Resolved critical data type mismatches between historical actuals (integer year/month) and machine learning forecasts (timestamps) using explicit date construction.
+*   Structured a `FULL OUTER JOIN` to correctly map actuals and forecasts onto a unified time-series line chart.
+
+### Customer Success & Retention Dashboard
+*   Joined operational support data with predictive machine learning outputs to identify churn risks by ticket category.
+*   Designed the visualizations to track temporal sentiment shifts using stacked bar charts.
+*   Built an operational query to monitor the unresolved ticket backlog.
+
+### Product & License Operations Dashboard
+*   Engineered a scatter plot visualization to expose enterprise license efficiency and isolate under-utilized B2B subscriptions.
+*   Combined daily event telemetry with user segments to visualize cohort engagement via stacked area charts.
+*   Configured a geographic map visualization to track global platform engagement by standardizing country data.
