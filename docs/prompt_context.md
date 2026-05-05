@@ -49,20 +49,16 @@ Net Revenue Retention | (Starting MRR + Expansion - Churn - Contraction) / Start
         * **Phase 5:** Build data dashboard
         * **Phase 6:** Prepare for documentation & presentation
 
-## Documents
-* 1 docx Prompt Document
-* 1 Trello board
-* 1 Gitlab repo
-* 1 100$ Azure account
-
 ## Services & Apps
 * Azure SQL Database
 * ADLS2 storage account
 * Azure Databricks
-* Azure ML
+* Azure Key Vaults
 * Language
-* Airflow and relating orchestration services
+* Airflow
 * Azure VM
+* Gitlab
+* Docker
 
 ## ERD
 ```Javascript
