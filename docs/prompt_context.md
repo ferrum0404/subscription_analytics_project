@@ -204,7 +204,7 @@ It's important to distinguish between the phase where data is generated locally 
 * **Pipeline Engineering:**
     * Drafted a custom Python migration script (`2_db_to_staging.py`) to move data from `MockProject_db` to `staging_db`.
     * Implemented `fast_executemany` via `pyodbc` to bypass row-by-row insertion, significantly optimizing write performance for large datasets.
-* **Idempotency (*Bekitousei*) Implementation:**
+* **Idempotency Implementation:**
     * Engineered a truncate-and-load pattern within the Python script using the `DELETE FROM` command to guarantee repeatable, safe executions without duplicating data.
 
 ## Setup Databricks for Medallion Pipeline
@@ -333,7 +333,7 @@ This will include 2 DAGs:
     *   **Diagnosed Schema Conflicts:** Traced the `[DELTA_FAILED_TO_MERGE_FIELDS]` errors to strict `StructType` constraints clashing with Spark's inferred physical schema.
     *   **Audited Physical Storage:** Executed a physical schema read to verify that identifiers were stored as `LongType` and timestamps as `StringType`.
     *   **Aligned Source Constraints:** Updated the streaming `StructType` to strictly mirror the physical Delta table, ensuring seamless ingestion.
-    *   **Purged State Metadata:** Deleted corrupted Auto Loader *Joutai* (state) directories (`checkpointLocation` and `schemaLocation`) to prevent historical state conflicts.
+    *   **Purged State Metadata:** Deleted corrupted Auto Loader state directories (`checkpointLocation` and `schemaLocation`) to prevent historical state conflicts.
 
 #### Medallion Architecture: Silver Layer
 * **Snapshot Filtering (`02a_Transform_Silver_Daily`)**
