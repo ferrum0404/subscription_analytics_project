@@ -1,110 +1,72 @@
 # Subscription & License Management Analytics Platform
 
 ## Business Context
-
 This project implements an end-to-end data platform for a digital SaaS ecosystem (similar to Netflix or LinkedIn Learning). The platform manages complex user lifecycles, including trial-to-premium conversions, B2B enterprise license seat allocations, and recurring revenue streams across multiple product lines.
 
-## Technical Sekkei (Design)
+The infrastructure is designed to ingest multi-format data, enforce strict data quality rules, and deliver actionable insights for churn prediction, MRR forecasting, and customer sentiment.
 
-The infrastructure follows the **Medallion Architecture**, ensuring data quality through progressive enrichment.
+## Core SaaS Metrics
+The analytics layer calculates critical KPIs used by business stakeholders:
 
-  * **Bronze Layer:** Raw ingestion from heterogeneous sources (ADLS2, Azure SQL) with added metadata for auditability.
-  * **Silver Layer:** Data cleansing and **Deta hinshitsu** (data quality) enforcement, including anomaly correction (absolute value for negative payments) and deduplication.
-  * **Gold Layer:** Dimensional modeling using a **Star Schema** optimized for BI consumption.
+| Metric | Business Logic |
+|---|---|
+| **MRR (Monthly Recurring Revenue)** | SUM of active monthly prices (annual plans normalized by / 12) |
+| **ARR (Annual Recurring Revenue)** | MRR * 12 |
+| **Churn Rate** | (Cancelled subscriptions in period / Active at start of period) * 100 |
+| **License Utilization** | (Allocated seats / Max seats) * 100 |
+| **Net Revenue Retention (NRR)** | (Starting MRR + Expansion - Churn - Contraction) / Starting MRR * 100 |
 
-### Architecture Diagram
+## Technical Architecture & Tech Stack
 
-The pipeline is orchestrated via **Apache Airflow**, moving data from local/VM generation to Azure-based storage and compute.
+![Architecture Diagram](docs/ArchDiagram_v8.svg)
 
------
+*   **Cloud Infrastructure:** Azure Data Lake Storage Gen2 (ADLS2), Azure SQL Database, Azure Virtual Machines.
+*   **Compute & Transformation:** Azure Databricks (Spark), Delta Lake.
+*   **Orchestration:** Apache Airflow.
+*   **AI & Machine Learning:** MLflow, Azure AI Language (SynapseML), scikit-learn.
+*   **Visualization:** PowerBI / Databricks SQL.
 
-## Core Metrics & Business Logic
+## Data Pipeline (Medallion Architecture)
+The pipeline enforces the Medallion pattern to guarantee idempotency and *Deta hinshitsu* (data quality).
 
-The **Gold Layer** calculates critical SaaS KPIs. The logic for **Monthly Recurring Revenue (MRR)** and **Churn** is as follows:
+1.  **Ingestion:** A local daemon securely generates and streams JSON logs and CSV state files to ADLS2, while transactional updates are pushed to a staging Azure SQL Database.
+2.  **Bronze Layer (Raw):** PySpark ingests raw data via Auto Loader and JDBC, applying `ingestion_timestamp` and `source_system` metadata. This layer acts as an immutable, append-only historical log.
+3.  **Silver Layer (Cleansed):** Data is cleansed using explicit `MERGE INTO` (Upsert) operations. Transformations include handling NULLs, standardizing string cases, correcting simulated financial anomalies (e.g., absolute values for negative payments), and deduplicating support tickets.
+4.  **Gold Layer (Aggregated):** Data is modeled into a Star Schema optimized for BI. This includes calculating `fact_mrr_summary`, `fact_license_utilization`, and denormalizing profiles into `dim_users`.
 
-### Monthly Recurring Revenue (MRR)
-
-To normalize revenue across different billing cycles:
-$$MRR = \sum (\text{Active Monthly Subs}) + \sum \left( \frac{\text{Annual Subs}}{12} \right)$$
-
-### Churn Rate
-
-$$Churn\ Rate = \left( \frac{\text{Cancelled Subscriptions in Period}}{\text{Active Subscriptions at Start}} \right) \times 100$$
-
-### License Utilization
-
-For B2B segments, we measure seat efficiency:
-$$Utilization\ \% = \left( \frac{\text{Allocated Seats}}{\text{Maximum Seats}} \right) \times 100$$
-
------
-
-## Data Model (ERD)
-
-The **Jijitsu** (Fact) and **Jigen** (Dimension) tables are structured as follows:
-
-  * **dim\_users:** Enriched user profiles with `total_lifetime_subscriptions`.
-  * **fact\_mrr\_summary:** Monthly snapshots of revenue health.
-  * **fact\_license\_utilization:** B2B efficiency tracking.
-  * **fact\_daily\_usage:** Aggregated behavioral data for churn prediction.
-
------
+## Machine Learning & AI Integration
+*   **Churn Prediction:** A Random Forest classifier utilizes a 14-day behavioral decay ratio to predict user cancellation risks.
+*   **MRR Forecasting:** A Random Forest Regressor leverages 3-month rolling lag features to project future revenue streams.
+*   **Sentiment Analysis:** Integrated SynapseML for distributed batch inference against the Azure AI Language REST API, tracking support ticket sentiment over time.
+*   **Model Governance:** All artifacts, hyperparameters, and `StandardScaler` weights are version-controlled via the MLflow registry to ensure stateless, reproducible inference pipelines.
 
 ## Project Structure
 
 ```text
-├── data/
-│   ├── sql_scripts/          # DDL and Seeding scripts for Azure SQL
-│   ├── mock_data_export/     # Locally generated CSV/JSON landing zone
-├── docs/                     # Architecture diagrams and documentation
-├── src/
-│   ├── data_generator.py     # Local data simulation with anomaly injection
-│   ├── data_ingester.py      # VM-based unified ingestion (ADLS2 & SQL DB)
-│   ├── bronze_test.ipynb     # Spark ingestion testing
-│   ├── silver_test.ipynb     # Cleansing and normalization logic
-│   └── gold_test.ipynb       # Star schema construction
-└── requirements.txt          # Project dependencies
+├── data/                      # All generated data goes here
+├── src/                       # Data pipeline source code
+├── docs/                      # Architecture diagrams and design files
+├── airflow-docker/            # DAGs and Airflow server configuration
+└── requirements.txt           # Python dependencies
 ```
 
------
+## Demo Workflow
+### Initial Load
+1. Delete mock_data_export/, sql_scripts, folders on staging & lakehouse, tables on MockProject_db
+2. Run DAG 00_local_connect_to_vm_and_databricks
+3. Run DAG 01_initial_data_generation
+4. Run DAG 02_initial_ingestion_and_medallion
 
-## Tech Stack
+### Daily Incremental Load + Sentiment Analysis + ML Inference
+1. Delete daily_export, daily_sql_scripts, streaming_landing
+2. Run bash streaming_service
+3. Run DAG 00_local_connect_to_vm_and_databricks
+4. Run DAG 01_daily_data_generation
+5. Run DAG 02_daily_ingestion_and_medallion
+6. Run DAG 03_monthly_mrr_forecast
 
-  * **Language:** Python 3.10 (Faker, Pandas, PySpark)
-  * **Cloud:** Azure (ADLS2, SQL Database, VM, Databricks)
-  * **Compute:** Spark (Delta Lake)
-  * **Orchestration:** Apache Airflow
-  * **AI/ML:** Azure AI Language (Sentiment Analysis), Azure ML (Churn Prediction)
-  * **Visualization:** PowerBI
+### Training models
+Run DAG quarterly_model_training
 
------
-
-## Getting Started
-
-### 1\. Kankyō (Environment) Setup
-
-Ensure your `.env` file is configured with the following credentials:
-
-  * `ADLS_CONNECTION_STRING`
-  * `SQL_SERVER`, `SQL_DATABASE`, `SQL_USER`, `SQL_PASSWORD`
-
-### 2\. Data Generation
-
-Run the generator to create the raw dataset and inject anomalies for testing:
-
-```bash
-python src/data_generator.py
-```
-
-### 3\. Ingestion
-
-Execute the ingestion script from your Azure VM to seed the Lakehouse and Database:
-
-```bash
-python src/data_ingester.py
-```
-
-### 4\. Medallion Processing
-
-Run the notebooks in the `src/` directory in sequence (Bronze → Silver → Gold) within your Databricks environment to build the Delta tables.
-
------
+### Data dashboard
+Run Insert_tables.sql
